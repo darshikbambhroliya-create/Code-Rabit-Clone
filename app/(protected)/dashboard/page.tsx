@@ -1,22 +1,15 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ModeToggle } from "@/components/ui/mode-toggle";
+import {
+  UserMenu,
+  UserMenuWithSession,
+} from "@/features/auth/components/user-menu";
 import { auth } from "@/utils/auth";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
 async function UserProfile() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  return (
-    <Avatar>
-      <AvatarImage
-        src={session?.user.image ?? ""}
-        alt={session?.user.name ?? "User"}
-      />
-      <AvatarFallback>{session?.user.name?.charAt(0) ?? "U"}</AvatarFallback>
-    </Avatar>
-  );
+  return <UserMenuWithSession variant="compact" />;
 }
 
 const DashBoardPage = async () => {
