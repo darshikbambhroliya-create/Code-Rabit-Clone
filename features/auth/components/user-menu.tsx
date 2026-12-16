@@ -17,7 +17,7 @@ import {
 import { SIGN_IN_PATH } from "../utils";
 import { LogOutIcon, User } from "lucide-react";
 
-const DEFAULT_PLAN = "Free";
+const DEFAULT_PLAN = "Pro";
 
 export type UserMenuUser = {
   name?: string | null;

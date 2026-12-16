@@ -21,7 +21,7 @@ type SignInPageProps = {
 
 const SignInPage = ({ searchParams }: SignInPageProps) => {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <div className="flex items-center justify-center bg-muted/40 ">
       <Card className="w-full max-w-100 shadow-lg">
         <CardHeader className="space-y-2 text-center">
           <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
