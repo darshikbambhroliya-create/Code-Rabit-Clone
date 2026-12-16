@@ -57,7 +57,7 @@ const menuItems = [
 export function AppSidebar() {
   return (
     <Sidebar>
-      {/* Header */}
+
       <SidebarHeader className="border-b px-4 py-4">
         <Link href="/dashboard" className="flex items-center gap-3">
           <Image
