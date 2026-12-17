@@ -11,6 +11,8 @@ export const auth = betterAuth({
     github: {
       clientId: (process.env.GITHUB_KEY as string) ?? "Hello",
       clientSecret: (process.env.GITHUB_SECRET as string) ?? "Hello",
+      mapProfileToUser:async(profile)=>({email:profile.email ?? `${profile.id}@users.noreply.github.com`})
+
     },
   },
   plugins: [nextCookies()],

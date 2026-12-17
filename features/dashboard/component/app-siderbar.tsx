@@ -26,38 +26,37 @@ import {
 
 import { UserMenuWithSession } from "@/features/auth/components/user-menu";
 
-const menuItems = [
-  {
+export const NavBar = {
+  overview: {
     title: "Overview",
     url: "/dashboard",
     icon: LayoutDashboard,
   },
-  {
+  githubApp: {
     title: "GitHub App",
     url: "/dashboard/GithubApp",
     icon: AppWindow,
   },
-  {
+  repositories: {
     title: "Repositories",
     url: "/dashboard/Repos",
     icon: Folder,
   },
-  {
+  pullRequests: {
     title: "Pull Requests",
     url: "/dashboard/PullRequests",
     icon: GitPullRequest,
   },
-  {
+  settings: {
     title: "Settings",
     url: "/dashboard/settings",
     icon: Settings,
   },
-];
+};
 
 export function AppSidebar() {
   return (
     <Sidebar>
-
       <SidebarHeader className="border-b px-4 py-4">
         <Link href="/dashboard" className="flex items-center gap-3">
           <Image
@@ -80,7 +79,7 @@ export function AppSidebar() {
 
           <SidebarGroupContent>
             <SidebarMenu className="gap-10 pt-3">
-              {menuItems.map((item) => (
+              {Object.values(NavBar).map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton tooltip={item.title}>
                     <Link href={item.url}>
