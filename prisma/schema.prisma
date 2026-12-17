@@ -92,3 +92,21 @@ model GithubInstallation {
 
   @@map("github_installation")
 }
+
+model pull_request{
+  id String @id @default(cuid())
+  installationId Int
+  repoFullName String
+  prNumber Int
+  title String
+  authorLogin String?
+  headSha String
+  baseBranch String
+  Status String @default("pending")
+  reviewComment String?
+  reviewAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([repoFullName,prNumber])
+  @@map("pull_request")
+}
