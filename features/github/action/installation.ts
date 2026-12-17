@@ -1,11 +1,7 @@
 import type { GithubInstallationStatus } from "@/features/dashboard/lib/type";
 import { prisma } from "@/utils/db";
 import { getGithubApp } from "../utils/github-app";
-import { getSession } from "better-auth/api";
-import { getServerSession } from "@/features/auth/actions";
-import { SIGN_IN_PATH } from "@/features/auth/utils";
-import { redirect } from "next/navigation";
-import { NavBar } from "@/features/dashboard/component/app-siderbar";
+import type { PullRequestWebhookPayload } from "../server/webhookhandler";
 
 export function getAccountLogin(
   account: { login?: string; slug?: string } | null | undefined
@@ -108,4 +104,43 @@ export async function getUserInstallationId(userId: string) {
     return null;
   }
   return user.installationId;
+}
+
+function getAuthorLogin(user: { login: string } | null): string | null {
+  if (!user) {
+    return null;
+  }
+  return user.login;
+}
+
+export async function savePullRequest(event: PullRequestWebhookPayload) {
+  const repoName = event.repository.full_name;
+  const prNumber = event.pull_request.number;
+
+  const pr = await prisma.pull_request.upsert({
+    where: {
+      repoFullName_prNumber: {
+        repoFullName: repoName,
+        prNumber,
+      },
+    },
+    create: {
+      installationId: event.installation.id,
+      repoFullName: repoName,
+      prNumber,
+      title: event.pull_request.title,
+      authorLogin: getAuthorLogin(event.pull_request.user),
+      headSha: event.pull_request.head.sha,
+      baseBranch: event.pull_request.base.ref,
+      Status: "pending",
+    },
+
+    update: {
+      title: event.pull_request.title,
+      authorLogin: getAuthorLogin(event.pull_request.user),
+      Status: "pending",
+    },
+  });
+
+  return pr;
 }
