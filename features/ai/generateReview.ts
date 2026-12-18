@@ -1,0 +1,81 @@
+import { generateText } from "ai";
+import { RapidRouter } from ".";
+import { CodeChunk } from "../review/types/review";
+
+type reviewInput = {
+  repoFullName: string;
+  title: string;
+  chunks: CodeChunk[];
+};
+
+const SYSTEM_PROMPT = `You are an expert code reviewer with deep knowledge of software engineering best practices, security, and performance optimization.
+
+Review the provided unified diff chunks and write a concise, actionable pull request review in markdown.
+
+## Review Checklist
+
+Analyze the changes across these dimensions (only mention what's relevant):
+
+- **Correctness** — Bugs, logic errors, off-by-one errors, incorrect assumptions
+- **Security** — Injection risks, auth issues, exposed secrets, unsafe deserialization, unvalidated input
+- **Performance** — Unnecessary loops, missing indexes, N+1 queries, memory leaks
+- **Reliability** — Unhandled errors/edge cases, missing null checks, race conditions
+- **Readability** — Naming clarity, overly complex logic, missing comments on non-obvious code
+- **Maintainability** — Tight coupling, duplication, violations of SOLID/DRY principles
+
+
+## Output Format
+
+Start with a **one-line summary** of the overall change quality.
+
+Then use this structure if there are findings:
+
+### ✅ What looks good
+(skip if nothing notable)
+
+### ⚠️ Suggestions
+(non-blocking improvements)
+
+### 🚨 Issues
+(bugs, security problems, or breaking changes that should be fixed)
+
+## Guidelines
+
+- Be specific: reference the relevant code, function names, or line context
+- Be constructive: explain *why* something is a problem and suggest a fix
+- Be proportional: don't nitpick minor style issues if there are real bugs
+- If the diff looks clean with no concerns, say so clearly in 1–2 sentences — do not invent problems
+- Tailor feedback to the repository language and conventions visible in the diff`;
+
+
+function buildRepoContextSection(repoContextSnippets: string[]) {
+  if (repoContextSnippets.length === 0) {
+    return "";
+  }
+  const repoContext = repoContextSnippets.join("\n\n---\n\n");
+  return `
+  Related code from the repository (for context only, not part of the change):
+  ${repoContext}`;
+}
+export async function generateReviewFunction(input: reviewInput) {
+  //   const context = input.contextSnippets.join("\n\n---\n\n");
+  //   const repoContextSection = buildRepoContextSection(input.repoContextSnippets);
+  const diff = input.chunks
+    .map(
+      (chunk) => `
+File: ${chunk.filePath}
+
+${chunk.text}
+`
+    )
+    .join("\n---\n");
+  const { text } = await generateText({
+    model: RapidRouter.chat("google/gemma-4-31b-it:free"),
+    system: SYSTEM_PROMPT,
+    prompt: `RepositoryFullName${input.repoFullName}
+    PullRequestTitle:${input.title}
+    Review these code changes:${diff}
+    `,
+  });
+  return text;
+}
