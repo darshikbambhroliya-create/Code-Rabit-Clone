@@ -2,6 +2,7 @@ import type { GithubInstallationStatus } from "@/features/dashboard/lib/type";
 import { prisma } from "@/utils/db";
 import { getGithubApp } from "../utils/github-app";
 import type { PullRequestWebhookPayload } from "../server/webhookhandler";
+import { inngest } from "@/app/inngest/client";
 
 export function getAccountLogin(
   account: { login?: string; slug?: string } | null | undefined
@@ -139,6 +140,13 @@ export async function savePullRequest(event: PullRequestWebhookPayload) {
       title: event.pull_request.title,
       authorLogin: getAuthorLogin(event.pull_request.user),
       Status: "pending",
+    },
+  });
+
+  await inngest.send({
+    name: "github/pr-receive",
+    data: {
+      PullRequestId: pr.id,
     },
   });
 

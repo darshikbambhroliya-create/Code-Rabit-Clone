@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 
 import SignInContent from "@/features/auth/components/SignInContent";
 import { Metadata } from "next";
@@ -35,7 +36,7 @@ const SignInPage = ({ searchParams }: SignInPageProps) => {
             fallback={
               <div className="flex justify-center py-4">
                 <p className="text-sm text-muted-foreground">
-                  Loading sign-in...
+                  <Spinner />
                 </p>
               </div>
             }>
