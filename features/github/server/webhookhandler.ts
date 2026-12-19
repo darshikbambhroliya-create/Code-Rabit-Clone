@@ -48,9 +48,6 @@ export async function handleGithubWebhook(req: Request) {
   }
 
   await savePullRequest(event);
-  console.log("Webhook received");
-  console.log("Event:", eventName);
-  console.log("Signature valid:", isValid);
-  console.log("Action:", event.action);
+
   return Response.json({ receive: true });
 }

@@ -139,6 +139,8 @@ export async function savePullRequest(event: PullRequestWebhookPayload) {
     update: {
       title: event.pull_request.title,
       authorLogin: getAuthorLogin(event.pull_request.user),
+      headSha: event.pull_request.head.sha,
+      baseBranch: event.pull_request.base.ref,
       Status: "pending",
     },
   });
