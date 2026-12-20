@@ -4,6 +4,12 @@ import { getPullRequestFiles } from "./pr-files";
 import { chunkPrFiles } from "./chunkcode";
 import { generateReviewFunction } from "../ai/generateReview";
 import { postPrComment } from "../ai/postPrComment";
+import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
+import {
+  buildPrNameSpace,
+  saveChunksToPineCone,
+  searchPRcontext,
+} from "./vector";
 
 export const ReviewPrRequest = inngest.createFunction(
   {
@@ -45,15 +51,39 @@ export const ReviewPrRequest = inngest.createFunction(
       });
       return { PullRequestId, status: "reviewed", reason: "no code to review" };
     }
-    //TODO:"Pr namespace for diff and saved in pinecone"
-    await step.sleep("plz wait", "10s");
+    const prNamespace = await buildPrNameSpace(
+      PullRequest.repoFullName,
+      PullRequest.prNumber
+    );
+    const repoNamespace = buildRepoNamespace(PullRequest.repoFullName);
 
-    //repo context snippet
+    await step.run("save-vectors-to-pinecone", async () => {
+      await saveChunksToPineCone(prNamespace, chunks);
+    });
+
+    const changedFiles = Array.from(
+      new Set(chunks.map((chunk) => chunk.filePath))
+    );
+    const searchQuery = `${PullRequest.title}\n${changedFiles.join("\n")}\n${chunks[0]?.text ?? ""}`;
+
+    const repoContextSnippets = await step.run(
+      "fetch-repo-context",
+      async () => {
+        return searchPRcontext(repoNamespace, searchQuery);
+      }
+    );
+
+    const contextSnippets = await step.run("fetch-pr-context", async () => {
+      return searchPRcontext(prNamespace, searchQuery);
+    });
+
     const review = await step.run("generate-ai-comment", async () => {
       return generateReviewFunction({
         repoFullName: PullRequest.repoFullName,
         title: PullRequest.title,
         chunks,
+        contextSnippets,
+        repoContextSnippets,
       });
     });
     await step.run("post-pr-comment", async () => {
