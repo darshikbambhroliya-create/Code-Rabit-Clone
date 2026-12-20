@@ -371,6 +371,8 @@ export default function RepoList() {
             const dotColor = repo.language
               ? languageDotColor[repo.language] ?? "bg-zinc-400"
               : null;
+            const repoUrl = `https://github.com/${repo.fullName}`;
+            const branchUrl = `${repoUrl}/tree/${encodeURIComponent(repo.defaultBranch)}`;
 
             return (
               <Card
@@ -382,20 +384,36 @@ export default function RepoList() {
                 <CardHeader className="space-y-3 pb-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 transition-colors group-hover:border-blue-500/30 group-hover:bg-blue-500/10 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                      <a
+                        href={repoUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Open ${repo.fullName} on GitHub`}
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-600 group-hover:border-blue-500/30 group-hover:bg-blue-500/10 group-hover:text-blue-600 dark:group-hover:text-blue-400"
+                      >
                         <GithubLogo className="size-4.5" />
-                      </div>
+                      </a>
 
                       <div className="min-w-0">
                         <CardTitle className="min-w-0 whitespace-normal break-words text-sm leading-5">
-                          {owner ? (
-                            <span className="font-normal text-muted-foreground">
-                              {owner}/
+                          <a
+                            href={repoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex flex-wrap items-center gap-1 transition-colors hover:text-blue-600 hover:underline dark:hover:text-blue-400"
+                          >
+                            <span>
+                              {owner ? (
+                                <span className="font-normal text-muted-foreground">
+                                  {owner}/
+                                </span>
+                              ) : null}
+                              <span className="font-semibold text-foreground">
+                                {name}
+                              </span>
                             </span>
-                          ) : null}
-                          <span className="font-semibold text-foreground">
-                            {name}
-                          </span>
+                            <ExternalLink className="size-3 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" />
+                          </a>
                         </CardTitle>
 
                         <div className="mt-1.5 flex items-center gap-2">
@@ -433,12 +451,17 @@ export default function RepoList() {
 
                 <CardContent className="flex flex-col gap-3 pt-0">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-border/50 py-2.5 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5">
+                    <a
+                      href={branchUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 transition-colors hover:text-blue-600 hover:underline dark:hover:text-blue-400"
+                    >
                       <GitBranch className="size-3.5 text-blue-500/80" />
                       <span className="max-w-28 truncate font-medium text-foreground/80">
                         {repo.defaultBranch}
                       </span>
-                    </span>
+                    </a>
 
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <Star
@@ -465,7 +488,7 @@ export default function RepoList() {
                     ) : null}
                   </div>
 
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-[11px] text-muted-foreground">
                       Updated{" "}
                       {formatDistanceToNow(new Date(repo.updatedAt), {
@@ -473,11 +496,30 @@ export default function RepoList() {
                       })}
                     </span>
 
-                    <SyncButton
-                      repoFullName={repo.fullName}
-                      branch={repo.defaultBranch}
-                      status={repo.syncStatus}
-                    />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        nativeButton={false}
+                        render={
+                          <a
+                            href={repoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Open ${repo.fullName} on GitHub`}
+                          />
+                        }
+                        className="size-7 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400"
+                      >
+                        <ExternalLink className="size-3.5" />
+                      </Button>
+
+                      <SyncButton
+                        repoFullName={repo.fullName}
+                        branch={repo.defaultBranch}
+                        status={repo.syncStatus}
+                      />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
