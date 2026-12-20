@@ -1,0 +1,423 @@
+"use client";
+
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
+import {
+  GitBranch,
+  Globe,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Search,
+  Star,
+} from "lucide-react";
+import { GithubLogo } from "phosphor-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { statusBadge } from "@/features/dashboard/component/status-style";
+import type { RepoSyncStatus } from "@/features/dashboard/lib/type";
+import { gtihubInfiniteQuery } from "@/features/repo-sync/hooks/useRepo";
+import { SyncButton } from "./SyncButton";
+import { cn } from "@/lib/utils";
+
+const syncBadgeTone: Record<
+  RepoSyncStatus,
+  "success" | "warning" | "danger" | "info"
+> = {
+  synced: "success",
+  syncing: "info",
+  pending: "warning",
+  failed: "danger",
+};
+
+const languageDotColor: Record<string, string> = {
+  TypeScript: "bg-blue-500",
+  JavaScript: "bg-yellow-400",
+  Python: "bg-sky-500",
+  Go: "bg-cyan-500",
+  Rust: "bg-orange-500",
+  Java: "bg-amber-600",
+  Kotlin: "bg-violet-500",
+  Swift: "bg-orange-400",
+  Ruby: "bg-rose-500",
+  PHP: "bg-indigo-400",
+  C: "bg-slate-500",
+  "C++": "bg-pink-500",
+  "C#": "bg-emerald-600",
+  CSS: "bg-purple-500",
+  HTML: "bg-orange-600",
+  Shell: "bg-emerald-500",
+};
+
+function splitRepoName(fullName: string) {
+  const slashIndex = fullName.indexOf("/");
+  if (slashIndex === -1) {
+    return { owner: "", name: fullName };
+  }
+  return {
+    owner: fullName.slice(0, slashIndex),
+    name: fullName.slice(slashIndex + 1),
+  };
+}
+
+export default function RepoList() {
+  const [search, setSearch] = useState("");
+  const [visibility, setVisibility] = useState<"all" | "public" | "private">(
+    "all"
+  );
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const {
+    data,
+    error,
+    isLoading,
+    isError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    ...gtihubInfiniteQuery,
+    refetchInterval: (query) => {
+      const hasActiveSync = query.state.data?.pages.some((page) =>
+        page.repos.some(
+          (repo) =>
+            repo.syncStatus === "pending" || repo.syncStatus === "syncing"
+        )
+      );
+      return hasActiveSync ? 3000 : false;
+    },
+  });
+
+  const allRepos = useMemo(
+    () => data?.pages.flatMap((page) => page.repos) ?? [],
+    [data]
+  );
+
+  const filteredRepos = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return allRepos
+      .filter((repo) => {
+        if (visibility !== "all" && repo.visibility !== visibility) {
+          return false;
+        }
+
+        if (!query) return true;
+
+        return (
+          repo.fullName.toLowerCase().includes(query) ||
+          (repo.language?.toLowerCase().includes(query) ?? false)
+        );
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      );
+  }, [allRepos, search, visibility]);
+
+  const totalCount = data?.pages[0]?.totalCount ?? 0;
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+
+    if (!node || !hasNextPage || isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="h-14 w-72 animate-pulse rounded-lg bg-muted/50" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-44 animate-pulse rounded-xl border border-border/60 bg-muted/40"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card className="border-red-500/30 bg-red-500/5">
+        <CardContent className="flex items-center gap-4 p-6">
+          <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-red-600 dark:text-red-400">
+            <RefreshCw className="size-5" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-red-700 dark:text-red-300">
+              Unable to load repositories
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {error instanceof Error ? error.message : "Something went wrong."}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (allRepos.length === 0) {
+    return (
+      <Card className="border-dashed bg-muted/20">
+        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="mb-4 rounded-2xl border bg-background p-4 shadow-xs">
+            <GithubLogo className="size-8 text-muted-foreground" />
+          </div>
+          <h3 className="text-base font-semibold">No repositories found</h3>
+          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+            Connect your GitHub App and grant access to your repositories.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+
+
+
+      {/* Search & Filter */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by repository or language..."
+              className="h-9 border-border/70 bg-background pl-9 shadow-xs focus-visible:border-blue-500/50 focus-visible:ring-blue-500/20"
+            />
+          </div>
+
+          <Select
+            value={visibility}
+            onValueChange={(value) => {
+              if (
+                value === "all" ||
+                value === "public" ||
+                value === "private"
+              ) {
+                setVisibility(value);
+              }
+            }}
+          >
+            <SelectTrigger className="h-9 w-full border-border/70 bg-background shadow-xs sm:w-40">
+              <SelectValue placeholder="Visibility" />
+            </SelectTrigger>
+
+            <SelectContent>
+              <SelectItem value="all">All repositories</SelectItem>
+              <SelectItem value="public">Public</SelectItem>
+              <SelectItem value="private">Private</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <p className="text-xs text-muted-foreground tabular-nums">
+          Showing{" "}
+          <span className="font-semibold text-foreground">
+            {filteredRepos.length}
+          </span>{" "}
+          of {totalCount} repositories
+        </p>
+      </div>
+
+      {/* Repository Grid */}
+      {filteredRepos.length === 0 ? (
+        <Card className="border-dashed bg-muted/20">
+          <CardContent className="flex flex-col items-center py-12 text-center">
+            <Search className="mb-3 size-7 text-muted-foreground" />
+            <p className="font-medium">No matching repositories</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Try a different search term or visibility filter.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={() => {
+                setSearch("");
+                setVisibility("all");
+              }}
+            >
+              Clear filters
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredRepos.map((repo) => {
+            const { owner, name } = splitRepoName(repo.fullName);
+            const dotColor = repo.language
+              ? languageDotColor[repo.language] ?? "bg-zinc-400"
+              : null;
+
+            return (
+              <Card
+                key={repo.id}
+                className="group relative flex flex-col justify-between overflow-hidden border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-500/40 hover:shadow-md hover:shadow-blue-500/5"
+              >
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-blue-500/0 via-blue-500/60 to-cyan-400/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+
+                <CardHeader className="space-y-3 pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 transition-colors group-hover:border-blue-500/30 group-hover:bg-blue-500/10 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        <GithubLogo className="size-4.5" />
+                      </div>
+
+                      <div className="min-w-0">
+                        <CardTitle className="min-w-0 whitespace-normal break-words text-sm leading-5">
+                          {owner ? (
+                            <span className="font-normal text-muted-foreground">
+                              {owner}/
+                            </span>
+                          ) : null}
+                          <span className="font-semibold text-foreground">
+                            {name}
+                          </span>
+                        </CardTitle>
+
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize",
+                              repo.visibility === "private"
+                                ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            )}
+                          >
+                            {repo.visibility === "private" ? (
+                              <Lock className="size-2.5" />
+                            ) : (
+                              <Globe className="size-2.5" />
+                            )}
+                            {repo.visibility}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {repo.syncStatus ? (
+                      <span
+                        className={cn(
+                          statusBadge(syncBadgeTone[repo.syncStatus]),
+                          "shrink-0"
+                        )}
+                      >
+                        {repo.syncStatus}
+                      </span>
+                    ) : null}
+                  </div>
+                </CardHeader>
+
+                <CardContent className="flex flex-col gap-3 pt-0">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-border/50 py-2.5 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <GitBranch className="size-3.5 text-blue-500/80" />
+                      <span className="max-w-28 truncate font-medium text-foreground/80">
+                        {repo.defaultBranch}
+                      </span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <Star
+                        className={cn(
+                          "size-3.5",
+                          repo.stars > 0
+                            ? "fill-amber-400/20 text-amber-500"
+                            : "text-muted-foreground/70"
+                        )}
+                      />
+                      {repo.stars}
+                    </span>
+
+                    {repo.language && dotColor ? (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "size-2 shrink-0 rounded-full",
+                            dotColor
+                          )}
+                        />
+                        <span className="truncate">{repo.language}</span>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      Updated{" "}
+                      {formatDistanceToNow(new Date(repo.updatedAt), {
+                        addSuffix: true,
+                      })}
+                    </span>
+
+                    <SyncButton
+                      repoFullName={repo.fullName}
+                      branch={repo.defaultBranch}
+                      status={repo.syncStatus}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {hasNextPage ? (
+        <div ref={loadMoreRef} className="flex justify-center py-4">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isFetchingNextPage}
+            onClick={() => fetchNextPage()}
+            className="gap-2 border-border/70 hover:border-blue-500/40 hover:bg-blue-500/5"
+          >
+            {isFetchingNextPage ? (
+              <>
+                <Loader2 className="size-4 animate-spin text-blue-500" />
+                Loading repositories...
+              </>
+            ) : (
+              "Load more repositories"
+            )}
+          </Button>
+        </div>
+      ) : (
+        <p className="py-3 text-center text-xs text-muted-foreground">
+          You&apos;ve reached the end of your repositories.
+        </p>
+      )}
+    </div>
+  );
+}
