@@ -6,6 +6,8 @@ type reviewInput = {
   repoFullName: string;
   title: string;
   chunks: CodeChunk[];
+  contextSnippets?: string[];
+  repoContextSnippets?: string[];
 };
 
 const SYSTEM_PROMPT = `You are an expert code reviewer with deep knowledge of software engineering best practices, security, and performance optimization.
@@ -58,8 +60,14 @@ function buildRepoContextSection(repoContextSnippets: string[]) {
   ${repoContext}`;
 }
 export async function generateReviewFunction(input: reviewInput) {
-  //   const context = input.contextSnippets.join("\n\n---\n\n");
-  //   const repoContextSection = buildRepoContextSection(input.repoContextSnippets);
+  const repoContextSection = buildRepoContextSection(
+    input.repoContextSnippets ?? []
+  );
+  const prContextSection =
+    input.contextSnippets && input.contextSnippets.length > 0
+      ? `\n  Relevant diff snippets:\n  ${input.contextSnippets.join("\n\n---\n\n")}`
+      : "";
+
   const diff = input.chunks
     .map(
       (chunk) => `
@@ -72,9 +80,12 @@ ${chunk.text}
   const { text } = await generateText({
     model: RapidRouter.chat("google/gemma-4-31b-it:free"),
     system: SYSTEM_PROMPT,
-    prompt: `RepositoryFullName${input.repoFullName}
-    PullRequestTitle:${input.title}
-    Review these code changes:${diff}
+    prompt: `RepositoryFullName: ${input.repoFullName}
+PullRequestTitle: ${input.title}
+${repoContextSection}
+${prContextSection}
+Review these code changes:
+${diff}
     `,
   });
   return text;
