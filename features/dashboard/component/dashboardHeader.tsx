@@ -1,12 +1,6 @@
-/**
- * Top bar shown on every dashboard page.
- *
- * Contains the sidebar toggle (for mobile/collapsed mode) and the page
- * title + optional description passed by each route's `page.tsx`.
- */
-
 "use client";
 
+import { ModeToggle } from "@/components/ui/mode-toggle";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
@@ -15,26 +9,26 @@ type DashboardHeaderProps = {
   description?: string;
 };
 
-/**
- * Renders the sticky dashboard page header with sidebar trigger.
- *
- * @param title - Primary heading (e.g. "Repositories").
- * @param description - Optional subtitle shown below the title.
- * @returns A `<header>` element with sidebar toggle and title block.
- */
 export function DashboardHeader({ title, description }: DashboardHeaderProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-      {/* Opens/closes the sidebar on smaller screens or icon-collapsed mode */}
+    <header className="sticky top-0 z-20 -mx-4 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/70 bg-background/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="flex min-w-0 items-center gap-3">
+        <SidebarTrigger className="size-8 rounded-lg hover:bg-muted" />
+        <Separator orientation="vertical" className="h-5" />
+        <div className="flex min-w-0 flex-col">
+          <h1 className="truncate text-base font-semibold tracking-tight">
+            {title}
+          </h1>
+          {description ? (
+            <p className="truncate text-xs text-muted-foreground">
+              {description}
+            </p>
+          ) : null}
+        </div>
+      </div>
 
-      <Separator orientation="vertical" className="mr-2 h-4" />
-      <div className="flex min-w-0 flex-col">
-        <h1 className="truncate text-sm font-medium">{title}</h1>
-        {description ? (
-          <p className="truncate text-xs text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
+      <div className="flex shrink-0 items-center gap-2">
+        <ModeToggle />
       </div>
     </header>
   );

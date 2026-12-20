@@ -34,6 +34,7 @@ export async function saveChunksToPineCone(
 
 export async function searchPRcontext(namespace: string, query: string) {
   const trimmedQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
+
   if (!trimmedQuery) {
     return [];
   }
@@ -58,12 +59,11 @@ export async function searchPRcontext(namespace: string, query: string) {
     for (const match of response.matches) {
       const chunkText =
         typeof match.chunk_text === "string" ? match.chunk_text : undefined;
+
       const filePath =
         typeof match.filePath === "string" ? match.filePath : "unknown";
 
-      if (!chunkText) {
-        continue;
-      }
+      if (!chunkText) continue;
 
       snippets.push(`File: ${filePath}\n${chunkText}`);
     }
@@ -74,9 +74,9 @@ export async function searchPRcontext(namespace: string, query: string) {
       error && typeof error === "object" && "status" in error
         ? error.status
         : undefined;
-    if (status === 404) {
-      return [];
-    }
+
+    if (status === 404) return [];
+
     throw error;
   }
 }

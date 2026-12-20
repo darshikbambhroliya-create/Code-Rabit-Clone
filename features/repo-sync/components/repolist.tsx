@@ -3,10 +3,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
+  ExternalLink,
   GitBranch,
   Globe,
   Loader2,
   Lock,
+  Plus,
   RefreshCw,
   Search,
   Star,
@@ -82,6 +84,8 @@ export default function RepoList() {
     error,
     isLoading,
     isError,
+    isRefetching,
+    refetch,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -165,18 +169,37 @@ export default function RepoList() {
   if (isError) {
     return (
       <Card className="border-red-500/30 bg-red-500/5">
-        <CardContent className="flex items-center gap-4 p-6">
-          <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-red-600 dark:text-red-400">
-            <RefreshCw className="size-5" />
+        <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-red-600 dark:text-red-400">
+              <RefreshCw className="size-5" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-red-700 dark:text-red-300">
+                Unable to load repositories
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {error instanceof Error
+                  ? error.message
+                  : "Something went wrong."}
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-semibold text-red-700 dark:text-red-300">
-              Unable to load repositories
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {error instanceof Error ? error.message : "Something went wrong."}
-            </p>
-          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isRefetching}
+            onClick={() => refetch()}
+            className="w-fit gap-2"
+          >
+            {isRefetching ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="size-3.5" />
+            )}
+            Retry
+          </Button>
         </CardContent>
       </Card>
     );
@@ -185,14 +208,84 @@ export default function RepoList() {
   if (allRepos.length === 0) {
     return (
       <Card className="border-dashed bg-muted/20">
-        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="mb-4 rounded-2xl border bg-background p-4 shadow-xs">
-            <GithubLogo className="size-8 text-muted-foreground" />
+        <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
+          <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-border/70 bg-background shadow-xs">
+            <GithubLogo className="size-7 text-muted-foreground" />
           </div>
-          <h3 className="text-base font-semibold">No repositories found</h3>
-          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-            Connect your GitHub App and grant access to your repositories.
+
+          <h3 className="text-lg font-semibold tracking-tight">
+            No repositories yet
+          </h3>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+            Your GitHub account doesn&apos;t have any repositories yet, or the
+            GitHub App hasn&apos;t been granted access to any.
           </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={
+                <a
+                  href="https://github.com/new"
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              }
+              className="gap-1.5"
+            >
+              <Plus className="size-3.5" />
+              Create repository on GitHub
+              <ExternalLink className="size-3 opacity-80" />
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              nativeButton={false}
+              render={
+                <a
+                  href="https://github.com/settings/installations"
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              }
+              className="gap-1.5"
+            >
+              Manage app access
+              <ExternalLink className="size-3 opacity-80" />
+            </Button>
+
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isRefetching}
+              onClick={() => refetch()}
+              className="gap-1.5"
+            >
+              {isRefetching ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              {isRefetching ? "Checking..." : "Refresh"}
+            </Button>
+          </div>
+
+          <div className="mt-8 w-full max-w-md rounded-xl border border-border/60 bg-background/70 p-4 text-left text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">Quick tip</p>
+            <ul className="mt-1.5 list-inside list-disc space-y-1">
+              <li>
+                New GitHub account? Create a repository on GitHub, then click{" "}
+                <strong className="text-foreground">Refresh</strong>.
+              </li>
+              <li>
+                Already have repos? Open{" "}
+                <strong className="text-foreground">Manage app access</strong>{" "}
+                to grant this app permission.
+              </li>
+            </ul>
+          </div>
         </CardContent>
       </Card>
     );

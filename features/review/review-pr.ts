@@ -17,6 +17,23 @@ export const ReviewPrRequest = inngest.createFunction(
     triggers: {
       event: "github/pr-receive",
     },
+    onFailure: async ({ event, step }) => {
+      const originalEvent = event.data.event as {
+        data?: { PullRequestId?: string };
+      };
+      const pullRequestId = originalEvent?.data?.PullRequestId;
+
+      if (!pullRequestId) {
+        return;
+      }
+
+      await step.run("mark-failed", async () => {
+        await prisma.pull_request.update({
+          where: { id: pullRequestId },
+          data: { Status: "failed" },
+        });
+      });
+    },
   },
   async ({ event, step }) => {
     const PullRequestId = event.data.PullRequestId;

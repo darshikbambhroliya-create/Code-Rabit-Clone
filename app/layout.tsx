@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         "antialiased",
         geistSans.variable,
         geistMono.variable,
-        "font-mono",
+        "font-sans",
         jetbrainsMono.variable
       )}>
       <body>

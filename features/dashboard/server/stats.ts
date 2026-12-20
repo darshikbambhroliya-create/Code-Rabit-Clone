@@ -1,0 +1,157 @@
+import { prisma } from "@/utils/db";
+
+export type RecentPrItem = {
+  id: string;
+  repoFullName: string;
+  prNumber: number;
+  title: string;
+  authorLogin: string | null;
+  status: string;
+  reviewAt: string | null;
+  updatedAt: string;
+  hasReview: boolean;
+};
+
+export type RecentSyncItem = {
+  id: string;
+  repoFullName: string;
+  branch: string;
+  status: string;
+  chunkCount: number;
+  syncedAt: string | null;
+  updatedAt: string;
+};
+
+export type DashboardStats = {
+  syncedRepos: number;
+  syncingRepos: number;
+  failedRepos: number;
+  totalChunks: number;
+  totalPrs: number;
+  reviewedPrs: number;
+  activePrs: number;
+  failedPrs: number;
+  recentPrs: RecentPrItem[];
+  recentSyncs: RecentSyncItem[];
+};
+
+const EMPTY_STATS: DashboardStats = {
+  syncedRepos: 0,
+  syncingRepos: 0,
+  failedRepos: 0,
+  totalChunks: 0,
+  totalPrs: 0,
+  reviewedPrs: 0,
+  activePrs: 0,
+  failedPrs: 0,
+  recentPrs: [],
+  recentSyncs: [],
+};
+
+export async function getDashboardStats(
+  installationId: number | null
+): Promise<DashboardStats> {
+  if (!installationId) {
+    return EMPTY_STATS;
+  }
+
+  const [
+    syncedRepos,
+    syncingRepos,
+    failedRepos,
+    chunkAgg,
+    totalPrs,
+    reviewedPrs,
+    activePrs,
+    failedPrs,
+    recentPrRows,
+    recentSyncRows,
+  ] = await Promise.all([
+    prisma.repoSync.count({
+      where: { installationId, status: "synced" },
+    }),
+    prisma.repoSync.count({
+      where: { installationId, status: { in: ["pending", "syncing"] } },
+    }),
+    prisma.repoSync.count({
+      where: { installationId, status: "failed" },
+    }),
+    prisma.repoSync.aggregate({
+      where: { installationId },
+      _sum: { chunkCount: true },
+    }),
+    prisma.pull_request.count({
+      where: { installationId },
+    }),
+    prisma.pull_request.count({
+      where: { installationId, Status: "reviewed" },
+    }),
+    prisma.pull_request.count({
+      where: { installationId, Status: { in: ["pending", "processing"] } },
+    }),
+    prisma.pull_request.count({
+      where: { installationId, Status: "failed" },
+    }),
+    prisma.pull_request.findMany({
+      where: { installationId },
+      orderBy: { updatedAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        repoFullName: true,
+        prNumber: true,
+        title: true,
+        authorLogin: true,
+        Status: true,
+        reviewAt: true,
+        updatedAt: true,
+        reviewComment: true,
+      },
+    }),
+    prisma.repoSync.findMany({
+      where: { installationId },
+      orderBy: { updatedAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        repoFullName: true,
+        branch: true,
+        status: true,
+        chunkCount: true,
+        syncedAt: true,
+        updatedAt: true,
+      },
+    }),
+  ]);
+
+  return {
+    syncedRepos,
+    syncingRepos,
+    failedRepos,
+    totalChunks: chunkAgg._sum.chunkCount ?? 0,
+    totalPrs,
+    reviewedPrs,
+    activePrs,
+    failedPrs,
+    recentPrs: recentPrRows.map((row) => ({
+      id: row.id,
+      repoFullName: row.repoFullName,
+      prNumber: row.prNumber,
+      title: row.title,
+      authorLogin: row.authorLogin,
+      status: row.Status,
+      reviewAt: row.reviewAt ? row.reviewAt.toISOString() : null,
+      updatedAt: row.updatedAt.toISOString(),
+      hasReview: Boolean(row.reviewComment),
+    })),
+    recentSyncs: recentSyncRows.map((row) => ({
+      id: row.id,
+      repoFullName: row.repoFullName,
+      branch: row.branch,
+      status: row.status,
+      chunkCount: row.chunkCount,
+      syncedAt: row.syncedAt ? row.syncedAt.toISOString() : null,
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+  };
+}
