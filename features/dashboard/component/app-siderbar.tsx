@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
+  AppWindow,
+  Folder,
+  GitPullRequest,
   LayoutDashboard,
   Settings,
-  GitPullRequest,
-  Folder,
-  AppWindow,
 } from "lucide-react";
 
 import {
@@ -21,10 +22,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarTrigger,
 } from "@/components/ui/sidebar";
 
 import { UserMenuWithSession } from "@/features/auth/components/user-menu";
+import { cn } from "@/lib/utils";
 
 export const NavBar = {
   overview: {
@@ -55,48 +56,77 @@ export const NavBar = {
 };
 
 export function AppSidebar() {
+  const pathname = usePathname();
+
   return (
-    <Sidebar>
-      <SidebarHeader className="border-b px-4 py-4">
-        <Link href="/dashboard" className="flex items-center gap-3">
-          <Image
-            src="/logo.png"
-            alt="ChaiCodeReview"
-            width={36}
-            height={36}
-            className="shrink-0 rounded-lg"
-          />
-          <span className="text-lg font-bold tracking-tight">
-            ChaiCodeReview
-          </span>
+    <Sidebar className="border-r border-sidebar-border/80">
+      <SidebarHeader className="border-b border-sidebar-border/70 px-4 py-3.5">
+        <Link href="/dashboard" className="group flex items-center gap-3">
+          <div className="overflow-hidden rounded-lg border border-border/60 bg-background shadow-xs transition-transform group-hover:scale-105">
+            <Image
+              src="/logo.png"
+              alt="ChaiCodeReview"
+              width={32}
+              height={32}
+              className="shrink-0"
+            />
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-semibold tracking-tight">
+              ChaiCodeReview
+            </span>
+            <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+              AI
+            </span>
+          </div>
         </Link>
       </SidebarHeader>
 
-      {/* Navigation */}
-      <SidebarContent>
+      <SidebarContent className="px-2 py-4">
         <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupLabel className="px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            Workspace
+          </SidebarGroupLabel>
 
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-10 pt-3">
-              {Object.values(NavBar).map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton tooltip={item.title}>
-                    <Link href={item.url}>
-                      <item.icon className="size-5 shrink-0" />
+          <SidebarGroupContent className="mt-2">
+            <SidebarMenu className="gap-1">
+              {Object.values(NavBar).map((item) => {
+                const isActive =
+                  item.url === "/dashboard"
+                    ? pathname === "/dashboard"
+                    : pathname.startsWith(item.url);
+
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      tooltip={item.title}
+                      render={<Link href={item.url} />}
+                      className={cn(
+                        "h-9 rounded-lg px-2.5 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary/10 text-primary shadow-xs hover:bg-primary/15 hover:text-primary"
+                          : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                      )}
+                    >
+                      <item.icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          isActive ? "text-primary" : "text-muted-foreground"
+                        )}
+                      />
                       <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      {/* Footer */}
-      <SidebarFooter className="border-t p-3">
-        <UserMenuWithSession variant="profile" />
+      <SidebarFooter className="border-t border-sidebar-border/70 p-2.5">
+        <UserMenuWithSession variant="profile" className="w-full justify-start" />
       </SidebarFooter>
     </Sidebar>
   );

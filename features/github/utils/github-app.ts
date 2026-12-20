@@ -14,10 +14,7 @@ export function getGithubApp() {
       },
     });
   }
-  console.log(
-    "Webhook secret loaded:",
-    Boolean(process.env.GITHUB_WEBHOOK_SECRET)
-  );
+
   return githubApp;
 }
 

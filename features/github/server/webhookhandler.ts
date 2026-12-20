@@ -32,7 +32,6 @@ export async function handleGithubWebhook(req: Request) {
   const eventName = req.headers.get("x-github-event");
 
   const isValid = await isSignatureValid(payload, signature);
-  console.log(isValid);
   if (!isValid) {
     return Response.json({ error: "Invalid Webhook" }, { status: 401 });
   }
