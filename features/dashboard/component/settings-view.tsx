@@ -4,25 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import {
-  Brain,
   CheckCircle2,
-  Copy,
   ExternalLink,
-  Eye,
-  EyeOff,
   FolderGit2,
   GitPullRequest,
-  KeyRound,
   LogOut,
   Monitor,
   Moon,
   Palette,
-  RotateCcw,
-  Save,
-  Unplug,
   ShieldCheck,
   Sparkles,
   Sun,
+  Unplug,
   User as UserIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -38,15 +31,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { toast } from "@/components/ui/toast";
+import { AiConfigCard } from "@/features/ai/components/AiConfigCard";
+import type { PublicUserAiConfig } from "@/features/ai/providers";
 import { SIGN_IN_PATH } from "@/features/auth/utils";
 import {
   statusBadge,
@@ -67,6 +53,7 @@ type SettingsViewProps = {
   };
   installation: GithubInstallationStatus;
   installUrl: string;
+  aiConfig: PublicUserAiConfig | null;
   usage: {
     syncedRepos: number;
     totalPrs: number;
@@ -83,120 +70,6 @@ function getInitials(name: string | null, email: string) {
   return source.slice(0, 2).toUpperCase();
 }
 
-const DUMMY_AI_CONFIG_STORAGE = "chaicodereview.dummyAiConfig";
-const DUMMY_API_KEY_STORAGE = "chaicodereview.dummyAiApiKey";
-const DEFAULT_DUMMY_API_KEY = "sk-demo-chaicode-1234567890abcdef";
-
-type AiProviderId = "openai" | "anthropic" | "google" | "rapidrouter";
-type ThinkingPower = "low" | "medium" | "high" | "max";
-
-type DummyAiConfig = {
-  provider: AiProviderId;
-  model: string;
-  thinkingPower: ThinkingPower;
-  apiKey: string;
-};
-
-const AI_PROVIDERS: Record<
-  AiProviderId,
-  {
-    label: string;
-    keyPlaceholder: string;
-    models: Array<{ id: string; label: string; tag: string }>;
-  }
-> = {
-  openai: {
-    label: "OpenAI",
-    keyPlaceholder: "sk-proj-...",
-    models: [
-      { id: "gpt-4.1", label: "GPT-4.1", tag: "Flagship" },
-      { id: "gpt-4.1-mini", label: "GPT-4.1 Mini", tag: "Fast" },
-      { id: "o4-mini", label: "o4-mini", tag: "Reasoning" },
-      { id: "o3-mini", label: "o3-mini", tag: "Reasoning" },
-    ],
-  },
-  anthropic: {
-    label: "Anthropic",
-    keyPlaceholder: "sk-ant-...",
-    models: [
-      { id: "claude-sonnet-4", label: "Claude Sonnet 4", tag: "Balanced" },
-      { id: "claude-opus-4", label: "Claude Opus 4", tag: "Deep" },
-      { id: "claude-3.5-haiku", label: "Claude 3.5 Haiku", tag: "Fast" },
-    ],
-  },
-  google: {
-    label: "Google Gemini",
-    keyPlaceholder: "AIza...",
-    models: [
-      { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", tag: "Deep" },
-      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", tag: "Fast" },
-      { id: "gemma-4-31b-it:free", label: "Gemma 4 31B", tag: "Free" },
-    ],
-  },
-  rapidrouter: {
-    label: "RapidRouter",
-    keyPlaceholder: "rr-...",
-    models: [
-      {
-        id: "google/gemma-4-31b-it:free",
-        label: "google/gemma-4-31b-it:free",
-        tag: "Default",
-      },
-      {
-        id: "openai/gpt-4.1-mini",
-        label: "openai/gpt-4.1-mini",
-        tag: "Fast",
-      },
-      {
-        id: "anthropic/claude-sonnet-4",
-        label: "anthropic/claude-sonnet-4",
-        tag: "Balanced",
-      },
-    ],
-  },
-};
-
-const THINKING_POWER_OPTIONS: Array<{
-  id: ThinkingPower;
-  label: string;
-  description: string;
-}> = [
-  { id: "low", label: "Low", description: "Fastest reviews, minimal tokens" },
-  {
-    id: "medium",
-    label: "Medium",
-    description: "Balanced depth and speed",
-  },
-  { id: "high", label: "High", description: "Thorough bug & security checks" },
-  {
-    id: "max",
-    label: "Max",
-    description: "Deepest reasoning for large PRs",
-  },
-];
-
-const DEFAULT_AI_CONFIG: DummyAiConfig = {
-  provider: "rapidrouter",
-  model: "google/gemma-4-31b-it:free",
-  thinkingPower: "medium",
-  apiKey: DEFAULT_DUMMY_API_KEY,
-};
-
-function isAiProviderId(value: unknown): value is AiProviderId {
-  return (
-    value === "openai" ||
-    value === "anthropic" ||
-    value === "google" ||
-    value === "rapidrouter"
-  );
-}
-
-function isThinkingPower(value: unknown): value is ThinkingPower {
-  return (
-    value === "low" || value === "medium" || value === "high" || value === "max"
-  );
-}
-
 const themeOptions = [
   { id: "light", label: "Light", icon: Sun },
   { id: "dark", label: "Dark", icon: Moon },
@@ -207,140 +80,17 @@ export function SettingsView({
   user,
   installation,
   installUrl,
+  aiConfig,
   usage,
 }: SettingsViewProps) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [savedAiConfig, setSavedAiConfig] =
-    useState<DummyAiConfig>(DEFAULT_AI_CONFIG);
-  const [aiConfig, setAiConfig] = useState<DummyAiConfig>(DEFAULT_AI_CONFIG);
-  const [showApiKey, setShowApiKey] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-
-    const storedConfig = window.localStorage.getItem(DUMMY_AI_CONFIG_STORAGE);
-    if (storedConfig) {
-      try {
-        const parsed = JSON.parse(storedConfig) as Partial<DummyAiConfig>;
-        const provider = isAiProviderId(parsed.provider)
-          ? parsed.provider
-          : DEFAULT_AI_CONFIG.provider;
-        const providerModels = AI_PROVIDERS[provider].models;
-        const model = providerModels.some((item) => item.id === parsed.model)
-          ? (parsed.model as string)
-          : providerModels[0].id;
-        const thinkingPower = isThinkingPower(parsed.thinkingPower)
-          ? parsed.thinkingPower
-          : DEFAULT_AI_CONFIG.thinkingPower;
-        const apiKey =
-          typeof parsed.apiKey === "string" && parsed.apiKey.trim()
-            ? parsed.apiKey.trim()
-            : DEFAULT_DUMMY_API_KEY;
-
-        const hydrated: DummyAiConfig = {
-          provider,
-          model,
-          thinkingPower,
-          apiKey,
-        };
-        setSavedAiConfig(hydrated);
-        setAiConfig(hydrated);
-        return;
-      } catch {
-        // Ignore malformed localStorage entry and fall through
-      }
-    }
-
-    const legacyKey = window.localStorage.getItem(DUMMY_API_KEY_STORAGE);
-    if (legacyKey) {
-      const migrated: DummyAiConfig = {
-        ...DEFAULT_AI_CONFIG,
-        apiKey: legacyKey,
-      };
-      setSavedAiConfig(migrated);
-      setAiConfig(migrated);
-    }
   }, []);
-
-  const activeProvider = AI_PROVIDERS[aiConfig.provider];
-  const activeThinking =
-    THINKING_POWER_OPTIONS.find((item) => item.id === aiConfig.thinkingPower) ??
-    THINKING_POWER_OPTIONS[1];
-
-  const hasAiChanges =
-    aiConfig.provider !== savedAiConfig.provider ||
-    aiConfig.model !== savedAiConfig.model ||
-    aiConfig.thinkingPower !== savedAiConfig.thinkingPower ||
-    aiConfig.apiKey.trim() !== savedAiConfig.apiKey;
-
-  function handleProviderChange(provider: AiProviderId) {
-    setAiConfig((prev) => ({
-      ...prev,
-      provider,
-      model: AI_PROVIDERS[provider].models[0].id,
-    }));
-  }
-
-  function handleSaveAiConfig() {
-    const trimmedKey = aiConfig.apiKey.trim();
-    if (!trimmedKey) {
-      toast.add({
-        type: "error",
-        title: "API key cannot be empty",
-        description: "Enter a dummy AI API key before saving.",
-      });
-      return;
-    }
-
-    const nextConfig: DummyAiConfig = {
-      ...aiConfig,
-      apiKey: trimmedKey,
-    };
-
-    setSavedAiConfig(nextConfig);
-    setAiConfig(nextConfig);
-    window.localStorage.setItem(
-      DUMMY_AI_CONFIG_STORAGE,
-      JSON.stringify(nextConfig)
-    );
-    toast.add({
-      type: "success",
-      title: "AI configuration saved (demo)",
-      description: `${AI_PROVIDERS[nextConfig.provider].label} · ${nextConfig.model} · ${nextConfig.thinkingPower} thinking`,
-    });
-  }
-
-  async function handleCopyApiKey() {
-    try {
-      await navigator.clipboard.writeText(savedAiConfig.apiKey);
-      toast.add({
-        type: "success",
-        title: "Copied to clipboard",
-        description: "Your demo AI API key has been copied.",
-      });
-    } catch {
-      toast.add({
-        type: "error",
-        title: "Copy failed",
-        description: "Could not access clipboard.",
-      });
-    }
-  }
-
-  function handleResetAiConfig() {
-    setSavedAiConfig(DEFAULT_AI_CONFIG);
-    setAiConfig(DEFAULT_AI_CONFIG);
-    window.localStorage.removeItem(DUMMY_AI_CONFIG_STORAGE);
-    window.localStorage.removeItem(DUMMY_API_KEY_STORAGE);
-    toast.add({
-      type: "info",
-      title: "AI settings reset",
-      description: "Restored the default demo provider, model, and API key.",
-    });
-  }
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -559,232 +309,25 @@ export function SettingsView({
         </CardFooter>
       </Card>
 
-      {/* AI Configuration Card (Dummy / Demo) */}
-      <Card className="border-border/70">
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <Brain className="size-4 text-cyan-500" />
-                <CardTitle className="text-base">
-                  AI Model &amp; API Configuration
-                </CardTitle>
-              </div>
-              <CardDescription className="mt-1">
-                Pick an AI provider, model, thinking power, and API key for pull
-                request reviews. Local demo placeholder only — does not change
-                server environment variables.
-              </CardDescription>
-            </div>
+      {/* Real Encrypted BYOK AI Configuration */}
+      <AiConfigCard initialConfig={aiConfig} />
 
-            <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
-              Demo only
-            </span>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-5">
-          {/* Provider & Model */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">
-                AI Provider
-              </label>
-              <Select
-                value={aiConfig.provider}
-                onValueChange={(value) => {
-                  if (isAiProviderId(value)) {
-                    handleProviderChange(value);
-                  }
-                }}
-              >
-                <SelectTrigger className="h-9 w-full bg-background">
-                  <SelectValue placeholder="Select provider" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(AI_PROVIDERS).map(([id, provider]) => (
-                    <SelectItem key={id} value={id}>
-                      {provider.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">
-                Model ({activeProvider.label})
-              </label>
-              <Select
-                value={aiConfig.model}
-                onValueChange={(value) => {
-                  if (typeof value === "string") {
-                    setAiConfig((prev) => ({ ...prev, model: value }));
-                  }
-                }}
-              >
-                <SelectTrigger className="h-9 w-full bg-background">
-                  <SelectValue placeholder="Select model" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeProvider.models.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      <span className="flex w-full items-center justify-between gap-3">
-                        <span className="font-mono text-xs">{model.label}</span>
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          {model.tag}
-                        </span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Thinking Power */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-medium text-foreground">
-                Thinking Power (Reasoning Effort)
-              </label>
-              <span className="text-xs text-muted-foreground">
-                {activeThinking.description}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {THINKING_POWER_OPTIONS.map((option) => {
-                const isActive = aiConfig.thinkingPower === option.id;
-
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() =>
-                      setAiConfig((prev) => ({
-                        ...prev,
-                        thinkingPower: option.id,
-                      }))
-                    }
-                    className={cn(
-                      "rounded-xl border px-3 py-2 text-xs font-medium transition-all",
-                      isActive
-                        ? "border-cyan-500/60 bg-cyan-500/12 text-cyan-800 shadow-xs dark:text-cyan-300"
-                        : "border-border/70 bg-muted/20 text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground"
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* API Key */}
-          <div className="space-y-1.5">
-            <label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-              <KeyRound className="size-3.5 text-muted-foreground" />
-              {activeProvider.label} API Key
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Input
-                  type={showApiKey ? "text" : "password"}
-                  value={aiConfig.apiKey}
-                  onChange={(event) =>
-                    setAiConfig((prev) => ({
-                      ...prev,
-                      apiKey: event.target.value,
-                    }))
-                  }
-                  placeholder={activeProvider.keyPlaceholder}
-                  autoComplete="off"
-                  className="pr-20 font-mono text-xs"
-                  aria-label="Dummy AI API Key"
-                />
-                <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setShowApiKey((prev) => !prev)}
-                    aria-label={showApiKey ? "Hide API key" : "Show API key"}
-                  >
-                    {showApiKey ? (
-                      <EyeOff className="size-3.5" />
-                    ) : (
-                      <Eye className="size-3.5" />
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={handleCopyApiKey}
-                    aria-label="Copy API key"
-                  >
-                    <Copy className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                size="sm"
-                disabled={!hasAiChanges || !aiConfig.apiKey.trim()}
-                onClick={handleSaveAiConfig}
-                className="gap-1.5"
-              >
-                <Save className="size-3.5" />
-                Save configuration
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-            <span>
-              Active:{" "}
-              <strong className="font-mono text-foreground">
-                {activeProvider.label} / {aiConfig.model}
-              </strong>{" "}
-              · {activeThinking.label} thinking (saved in{" "}
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
-                localStorage
-              </code>
-              )
-            </span>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleResetAiConfig}
-              className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcw className="size-3" />
-              Reset default
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Plan & Usage Card */}
+      {/* Usage Card */}
       <Card className="border-border/70">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-amber-500" />
-                <CardTitle className="text-base">Plan &amp; Usage</CardTitle>
+                <CardTitle className="text-base">Usage Snapshot</CardTitle>
               </div>
               <CardDescription className="mt-1">
-                Snapshot of your indexed repositories and PR reviews.
+                Snapshot of your synced repositories and PR reviews.
               </CardDescription>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300">
-              Pro plan
+            <span className={statusBadge(aiConfig ? "success" : "neutral")}>
+              {aiConfig ? "Unlimited reviews (BYOK)" : "Free plan"}
             </span>
           </div>
         </CardHeader>

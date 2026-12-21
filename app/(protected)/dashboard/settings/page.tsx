@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getUserAiConfig } from "@/features/ai/resolve-model";
 import { requireAuth } from "@/features/auth/actions";
 import { DashboardHeader } from "@/features/dashboard/component/dashboardHeader";
 import { SettingsView } from "@/features/dashboard/component/settings-view";
@@ -13,9 +14,16 @@ async function SettingsContent() {
   const session = await requireAuth();
   const userId = session.user.id;
 
-  const [installation, installationId] = await Promise.all([
+  const [installation, installationId, aiConfig] = await Promise.all([
     getInstallationStatus(userId),
     getUserInstallationId(userId),
+    getUserAiConfig(userId).catch((error) => {
+      console.warn(
+        "Could not load user_ai_config (run prisma db push if table is missing):",
+        error
+      );
+      return null;
+    }),
   ]);
 
   const stats = await getDashboardStats(installationId);
@@ -32,6 +40,7 @@ async function SettingsContent() {
         }}
         installation={installation}
         installUrl={getGithubInstallationUrl(userId)}
+        aiConfig={aiConfig}
         usage={{
           syncedRepos: stats.syncedRepos,
           totalPrs: stats.totalPrs,
@@ -60,7 +69,7 @@ export default function SettingsPage() {
     <>
       <DashboardHeader
         title="Settings"
-        description="Manage your profile, appearance, and GitHub connection."
+        description="Manage your profile, appearance, AI key, and GitHub connection."
       />
 
       <Suspense fallback={<SettingsSkeleton />}>
