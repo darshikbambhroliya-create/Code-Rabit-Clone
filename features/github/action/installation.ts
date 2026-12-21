@@ -59,6 +59,38 @@ export async function saveInstallation(userId: string, installationId: number) {
       accountType: data.target_type ?? null,
     },
   });
+
+  // Re-link previously synced repos & PR history to the new installationId
+  // so disconnecting and reconnecting doesn't wipe a user's synced state.
+  try {
+    const octokit = await app.getInstallationOctokit(installationId);
+    const repoFullNames = await octokit.paginate(
+      "GET /installation/repositories",
+      { per_page: 100 },
+      (response) => response.data.map((repo) => repo.full_name)
+    );
+
+    if (repoFullNames.length > 0) {
+      await Promise.all([
+        prisma.repoSync.updateMany({
+          where: {
+            repoFullName: { in: repoFullNames },
+            installationId: { not: installationId },
+          },
+          data: { installationId },
+        }),
+        prisma.pull_request.updateMany({
+          where: {
+            repoFullName: { in: repoFullNames },
+            installationId: { not: installationId },
+          },
+          data: { installationId },
+        }),
+      ]);
+    }
+  } catch (error) {
+    console.warn("Could not re-link repos to new installationId:", error);
+  }
 }
 
 export async function deleteInstallation(userId: string) {

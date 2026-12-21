@@ -3,6 +3,7 @@ import { getGithubApp } from "@/features/github/utils/github-app";
 import type { CodeChunk } from "@/features/review/types/review";
 import { prisma } from "@/utils/db";
 import { getPineconeIndex } from "@/utils/pinecone";
+import { FREE_MAX_CHUNKS, getChunksUsedByOtherRepos } from "./quota";
 
 const MAX_FILES = 200;
 const MAX_FILE_SIZE = 100_000;
@@ -214,16 +215,34 @@ export async function triggerRepoSync(
   repoFullName: string,
   branch: string
 ) {
+  const existing = await prisma.repoSync.findUnique({
+    where: { repoFullName },
+    select: { status: true },
+  });
+
+  if (existing?.status === "pending" || existing?.status === "syncing") {
+    throw new Error("A sync is already running for this repository.");
+  }
+
   const repoSync = await prisma.repoSync.upsert({
     where: { repoFullName },
     create: { installationId, repoFullName, branch, status: "pending" },
     update: { installationId, branch, status: "pending" },
   });
 
-  await inngest.send({
-    name: "repo/sync.requested",
-    data: { repoSyncId: repoSync.id },
-  });
+  try {
+    await inngest.send({
+      name: "repo/sync.requested",
+      data: { repoSyncId: repoSync.id },
+    });
+  } catch (error) {
+    // Don't leave the row stuck in "pending" if Inngest rejects the event
+    await prisma.repoSync.update({
+      where: { id: repoSync.id },
+      data: { status: "failed" },
+    });
+    throw error;
+  }
 
   return repoSync;
 }
@@ -231,6 +250,10 @@ export async function triggerRepoSync(
 export const RepoSyncFunction = inngest.createFunction(
   {
     id: "sync-repo-codebase",
+    concurrency: {
+      key: "event.data.repoSyncId",
+      limit: 1,
+    },
     triggers: {
       event: "repo/sync.requested",
     },
@@ -271,6 +294,32 @@ export const RepoSyncFunction = inngest.createFunction(
 
     const namespace = buildRepoNamespace(repoSync.repoFullName);
 
+    const remainingChunks = await step.run("check-chunk-budget", async () => {
+      const otherChunks = await getChunksUsedByOtherRepos(
+        repoSync.installationId,
+        repoSync.repoFullName
+      );
+      return Math.max(0, FREE_MAX_CHUNKS - otherChunks);
+    });
+
+    if (remainingChunks <= 0) {
+      await step.run("mark-failed-chunk-limit", async () => {
+        await prisma.repoSync.update({
+          where: { id: repoSyncId },
+          data: { status: "failed" },
+        });
+      });
+
+      return {
+        repoSyncId,
+        namespace,
+        fileCount: 0,
+        chunkCount: 0,
+        status: "failed",
+        reason: `Vector limit reached (${FREE_MAX_CHUNKS} chunks). Unsync a repo to free space.`,
+      };
+    }
+
     const allowedFiles = await step.run("fetch-repo-files", async () => {
       return getRepoFiles(
         repoSync.installationId,
@@ -279,6 +328,7 @@ export const RepoSyncFunction = inngest.createFunction(
       );
     });
 
+    // Overwrite entire namespace and reset chunkCount immediately so failed mid-syncs don't hold phantom quota
     await step.run("clear-namespace", async () => {
       const index = getPineconeIndex(namespace);
 
@@ -293,53 +343,77 @@ export const RepoSyncFunction = inngest.createFunction(
           throw error;
         }
       }
+
+      await prisma.repoSync.update({
+        where: { id: repoSyncId },
+        data: { chunkCount: 0 },
+      });
     });
 
     let chunkCount = 0;
+    let truncated = false;
 
     for (let start = 0; start < allowedFiles.length; start += FILE_BATCH_SIZE) {
+      const chunksLeft = remainingChunks - chunkCount;
+      if (chunksLeft <= 0) {
+        truncated = true;
+        break;
+      }
+
       const batch = allowedFiles.slice(start, start + FILE_BATCH_SIZE);
       const batchNumber = start / FILE_BATCH_SIZE + 1;
 
-      const savedCount = await step.run(`index-batch-${batchNumber}`, async () => {
-        const app = getGithubApp();
-        const octokit = await app.getInstallationOctokit(repoSync.installationId);
-        const [owner, repo] = repoSync.repoFullName.split("/");
-        const chunks: CodeChunk[] = [];
+      const batchResult = await step.run(
+        `index-batch-${batchNumber}`,
+        async () => {
+          const app = getGithubApp();
+          const octokit = await app.getInstallationOctokit(
+            repoSync.installationId
+          );
+          const [owner, repo] = repoSync.repoFullName.split("/");
+          const chunks: CodeChunk[] = [];
 
-        for (const file of batch) {
-          const { data } = await octokit.request(
-            "GET /repos/{owner}/{repo}/git/blobs/{file_sha}",
-            { owner, repo, file_sha: file.sha }
+          for (const file of batch) {
+            const { data } = await octokit.request(
+              "GET /repos/{owner}/{repo}/git/blobs/{file_sha}",
+              { owner, repo, file_sha: file.sha }
+            );
+
+            if (!data.content || data.encoding !== "base64") {
+              continue;
+            }
+
+            const buffer = Buffer.from(data.content, "base64");
+            if (buffer.includes(0)) {
+              continue;
+            }
+
+            chunks.push(...chunkCode(file.path, buffer.toString("utf8")));
+          }
+
+          if (chunks.length === 0) {
+            return { saved: 0, hitLimit: false };
+          }
+
+          const hitLimit = chunks.length > chunksLeft;
+          const chunksToSave = hitLimit ? chunks.slice(0, chunksLeft) : chunks;
+
+          await saveChunksToPinecone(
+            chunksToSave,
+            repoSync.repoFullName,
+            repoSync.branch,
+            namespace
           );
 
-          if (!data.content || data.encoding !== "base64") {
-            continue;
-          }
-
-          const buffer = Buffer.from(data.content, "base64");
-          if (buffer.includes(0)) {
-            continue;
-          }
-
-          chunks.push(...chunkCode(file.path, buffer.toString("utf8")));
+          return { saved: chunksToSave.length, hitLimit };
         }
+      );
 
-        if (chunks.length === 0) {
-          return 0;
-        }
-
-        await saveChunksToPinecone(
-          chunks,
-          repoSync.repoFullName,
-          repoSync.branch,
-          namespace
-        );
-
-        return chunks.length;
-      });
-
-      chunkCount += savedCount;
+      chunkCount += batchResult.saved;
+      if (batchResult.hitLimit) {
+        truncated = true;
+        break;
+      }
     }
 
     await step.run("mark-synced", async () => {
@@ -358,6 +432,7 @@ export const RepoSyncFunction = inngest.createFunction(
       namespace,
       fileCount: allowedFiles.length,
       chunkCount,
+      truncated,
       status: "synced",
     };
   }

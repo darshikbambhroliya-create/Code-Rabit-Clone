@@ -1,11 +1,13 @@
 import { DashboardRepo } from "@/features/dashboard/lib/type";
 import { infiniteQueryOptions } from "@tanstack/react-query";
+import type { VectorQuotaSummary } from "../server/quota";
 
 type GithubRepoPage = {
     repos: DashboardRepo[];
     totalCount: number;
     page: number;
     hasMore: boolean;
+    quota?: VectorQuotaSummary;
 };
 
 export const githubRepoKeys = {

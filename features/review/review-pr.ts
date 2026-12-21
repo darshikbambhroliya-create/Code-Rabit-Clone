@@ -4,6 +4,7 @@ import { getPullRequestFiles } from "./pr-files";
 import { chunkPrFiles } from "./chunkcode";
 import { generateReviewFunction } from "../ai/generateReview";
 import { postPrComment } from "../ai/postPrComment";
+import { checkReviewQuota } from "../repo-sync/server/quota";
 import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
 import {
   buildPrNameSpace,
@@ -47,6 +48,59 @@ export const ReviewPrRequest = inngest.createFunction(
         },
       });
     });
+
+    const isRepoSynced = await step.run("check-repo-synced", async () => {
+      const repoSync = await prisma.repoSync.findUnique({
+        where: { repoFullName: PullRequest.repoFullName },
+        select: { installationId: true, status: true },
+      });
+      return (
+        Boolean(repoSync) &&
+        repoSync?.installationId === PullRequest.installationId &&
+        repoSync?.status === "synced"
+      );
+    });
+
+    if (!isRepoSynced) {
+      await step.run("mark-skipped-unsynced", async () => {
+        await prisma.pull_request.update({
+          where: { id: PullRequestId },
+          data: {
+            Status: "failed",
+            reviewComment:
+              "Skipped: sync this repository to enable automatic AI PR reviews.",
+          },
+        });
+      });
+
+      return {
+        PullRequestId,
+        status: "skipped",
+        reason: "repo_not_synced",
+      };
+    }
+
+    const reviewQuota = await step.run("check-review-quota", async () => {
+      return checkReviewQuota(PullRequest.installationId);
+    });
+
+    if (!reviewQuota.allowed) {
+      await step.run("mark-skipped-review-limit", async () => {
+        await prisma.pull_request.update({
+          where: { id: PullRequestId },
+          data: {
+            Status: "failed",
+            reviewComment: reviewQuota.reason,
+          },
+        });
+      });
+
+      return {
+        PullRequestId,
+        status: "skipped",
+        reason: reviewQuota.reason,
+      };
+    }
     const chunks = await step.run("breakdown-code", async () => {
       const files = await getPullRequestFiles(
         PullRequest.installationId,

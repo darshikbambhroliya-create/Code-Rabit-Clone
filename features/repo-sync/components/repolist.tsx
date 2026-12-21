@@ -3,8 +3,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
+  Database,
   ExternalLink,
+  FolderGit2,
   GitBranch,
+  GitPullRequest,
   Globe,
   Loader2,
   Lock,
@@ -77,6 +80,9 @@ export default function RepoList() {
   const [visibility, setVisibility] = useState<"all" | "public" | "private">(
     "all"
   );
+  const [syncFilter, setSyncFilter] = useState<
+    "all" | "synced" | "not_synced" | "syncing" | "failed"
+  >("all");
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const {
@@ -116,6 +122,23 @@ export default function RepoList() {
           return false;
         }
 
+        if (syncFilter === "synced" && repo.syncStatus !== "synced") {
+          return false;
+        }
+        if (syncFilter === "not_synced" && repo.syncStatus) {
+          return false;
+        }
+        if (
+          syncFilter === "syncing" &&
+          repo.syncStatus !== "pending" &&
+          repo.syncStatus !== "syncing"
+        ) {
+          return false;
+        }
+        if (syncFilter === "failed" && repo.syncStatus !== "failed") {
+          return false;
+        }
+
         if (!query) return true;
 
         return (
@@ -127,9 +150,10 @@ export default function RepoList() {
         (a, b) =>
           new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       );
-  }, [allRepos, search, visibility]);
+  }, [allRepos, search, visibility, syncFilter]);
 
   const totalCount = data?.pages[0]?.totalCount ?? 0;
+  const quota = data?.pages[0]?.quota;
 
   useEffect(() => {
     const node = loadMoreRef.current;
@@ -293,21 +317,141 @@ export default function RepoList() {
 
   return (
     <div className="space-y-6">
+      {/* Usage Summary Bar */}
+      {quota ? (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            {
+              label: "Repos",
+              used: quota.syncedRepos,
+              max: quota.maxRepos,
+              remainingText:
+                quota.syncedRepos >= quota.maxRepos
+                  ? "Full — remove one to switch"
+                  : `${quota.maxRepos - quota.syncedRepos} left`,
+              icon: FolderGit2,
+              bar: "bg-emerald-500",
+              iconColor: "text-emerald-500",
+            },
+            {
+              label: "Space",
+              used: quota.chunksUsed,
+              max: quota.maxChunks,
+              remainingText:
+                quota.chunksUsed >= quota.maxChunks
+                  ? "Full — remove a repo"
+                  : `${(quota.maxChunks - quota.chunksUsed).toLocaleString()} left`,
+              icon: Database,
+              bar: "bg-blue-500",
+              iconColor: "text-blue-500",
+            },
+            {
+              label: "Reviews",
+              used: quota.reviewsThisMonth,
+              max: quota.maxReviews,
+              remainingText:
+                quota.reviewsThisMonth >= quota.maxReviews
+                  ? "Limit reached this month"
+                  : `${quota.maxReviews - quota.reviewsThisMonth} left this month`,
+              icon: GitPullRequest,
+              bar: "bg-purple-500",
+              iconColor: "text-purple-500",
+            },
+          ].map((item) => {
+            const pct =
+              item.max > 0
+                ? Math.min(100, Math.round((item.used / item.max) * 100))
+                : 0;
+            const Icon = item.icon;
 
-
+            return (
+              <div
+                key={item.label}
+                className="space-y-2 rounded-xl border border-border/70 bg-card p-3.5 shadow-xs"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+                    <Icon className={cn("size-3.5", item.iconColor)} />
+                    {item.label}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    {item.used.toLocaleString()}
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      / {item.max.toLocaleString()}
+                    </span>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all",
+                      pct >= 100
+                        ? "bg-red-500"
+                        : pct >= 80
+                          ? "bg-amber-500"
+                          : item.bar
+                    )}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <p
+                  className={cn(
+                    "text-[11px] tabular-nums",
+                    pct >= 100
+                      ? "font-medium text-red-600 dark:text-red-400"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {item.remainingText}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       {/* Search & Filter */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-80">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by repository or language..."
+              placeholder="Search repositories..."
               className="h-9 border-border/70 bg-background pl-9 shadow-xs focus-visible:border-blue-500/50 focus-visible:ring-blue-500/20"
             />
           </div>
+
+          <Select
+            value={syncFilter}
+            onValueChange={(value) => {
+              if (
+                value === "all" ||
+                value === "synced" ||
+                value === "not_synced" ||
+                value === "syncing" ||
+                value === "failed"
+              ) {
+                setSyncFilter(value);
+              }
+            }}
+          >
+            <SelectTrigger className="h-9 w-full border-border/70 bg-background shadow-xs sm:w-40">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="synced">
+                Synced{quota ? ` (${quota.syncedRepos})` : ""}
+              </SelectItem>
+              <SelectItem value="not_synced">Not synced</SelectItem>
+              <SelectItem value="syncing">Syncing</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+            </SelectContent>
+          </Select>
 
           <Select
             value={visibility}
@@ -321,12 +465,12 @@ export default function RepoList() {
               }
             }}
           >
-            <SelectTrigger className="h-9 w-full border-border/70 bg-background shadow-xs sm:w-40">
+            <SelectTrigger className="h-9 w-full border-border/70 bg-background shadow-xs sm:w-36">
               <SelectValue placeholder="Visibility" />
             </SelectTrigger>
 
             <SelectContent>
-              <SelectItem value="all">All repositories</SelectItem>
+              <SelectItem value="all">All repos</SelectItem>
               <SelectItem value="public">Public</SelectItem>
               <SelectItem value="private">Private</SelectItem>
             </SelectContent>
@@ -334,11 +478,11 @@ export default function RepoList() {
         </div>
 
         <p className="text-xs text-muted-foreground tabular-nums">
-          Showing{" "}
+          Only synced repos get AI PR reviews · Showing{" "}
           <span className="font-semibold text-foreground">
             {filteredRepos.length}
           </span>{" "}
-          of {totalCount} repositories
+          of {totalCount}
         </p>
       </div>
 
@@ -349,7 +493,7 @@ export default function RepoList() {
             <Search className="mb-3 size-7 text-muted-foreground" />
             <p className="font-medium">No matching repositories</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Try a different search term or visibility filter.
+              Try a different search or filter.
             </p>
             <Button
               variant="outline"
@@ -358,6 +502,7 @@ export default function RepoList() {
               onClick={() => {
                 setSearch("");
                 setVisibility("all");
+                setSyncFilter("all");
               }}
             >
               Clear filters
@@ -486,6 +631,41 @@ export default function RepoList() {
                         <span className="truncate">{repo.language}</span>
                       </span>
                     ) : null}
+
+                    {repo.syncStatus === "synced" && repo.chunkCount ? (
+                      <div className="w-full space-y-1 pt-1">
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                          <span className="inline-flex items-center gap-1 font-medium text-blue-700 dark:text-blue-300">
+                            <Database className="size-3" />
+                            Uses {repo.chunkCount.toLocaleString()}
+                          </span>
+                          {quota ? (
+                            <span>
+                              {Math.max(
+                                0,
+                                quota.maxChunks - quota.chunksUsed
+                              ).toLocaleString()}{" "}
+                              left overall
+                            </span>
+                          ) : null}
+                        </div>
+                        {quota && quota.maxChunks > 0 ? (
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-blue-500/80 transition-all"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.round(
+                                    (repo.chunkCount / quota.maxChunks) * 100
+                                  )
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
@@ -518,6 +698,7 @@ export default function RepoList() {
                         repoFullName={repo.fullName}
                         branch={repo.defaultBranch}
                         status={repo.syncStatus}
+                        chunkCount={repo.chunkCount}
                       />
                     </div>
                   </div>
