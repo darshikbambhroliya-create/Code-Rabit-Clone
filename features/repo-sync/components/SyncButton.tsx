@@ -2,27 +2,48 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, RefreshCw, X } from "lucide-react";
+import { Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import type { RepoSyncStatus } from "@/features/dashboard/lib/type";
-import { CancelRepoSync, SyncRepoCodeBase } from "../action/RepoSync";
+import {
+  CancelRepoSync,
+  SyncRepoCodeBase,
+  UnsyncRepoAction,
+} from "../action/RepoSync";
 import { githubRepoKeys } from "../hooks/useRepo";
 
 type SyncButtonProps = {
   repoFullName: string;
   branch: string;
   status?: RepoSyncStatus | null;
+  chunkCount?: number;
 };
 
-export function SyncButton({ repoFullName, branch, status }: SyncButtonProps) {
+export function SyncButton({
+  repoFullName,
+  branch,
+  status,
+  chunkCount = 0,
+}: SyncButtonProps) {
   const queryClient = useQueryClient();
   const [isStarting, setIsStarting] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [isUnsyncing, setIsUnsyncing] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const prevStatusRef = useRef<RepoSyncStatus | null | undefined>(status);
   const cancelledRef = useRef(false);
 
   const isRunning = status === "pending" || status === "syncing";
+  const canUnsync = status === "synced" || status === "failed";
 
   useEffect(() => {
     const prevStatus = prevStatusRef.current;
@@ -61,7 +82,30 @@ export function SyncButton({ repoFullName, branch, status }: SyncButtonProps) {
     cancelledRef.current = false;
     setIsStarting(true);
     try {
-      await SyncRepoCodeBase(repoFullName, branch);
+      const result = await SyncRepoCodeBase(repoFullName, branch);
+      if (!result.ok) {
+        const isWarning =
+          result.code === "repo_limit" ||
+          result.code === "chunk_limit" ||
+          result.code === "cooldown";
+
+        toast.add({
+          type: isWarning ? "warning" : "error",
+          title:
+            result.code === "repo_limit"
+              ? "No repo slots left"
+              : result.code === "chunk_limit"
+                ? "Storage full"
+                : result.code === "cooldown"
+                  ? "Please wait"
+                  : result.code === "already_running"
+                    ? "Already syncing"
+                    : "Could not start sync",
+          description: result.error,
+        });
+        return;
+      }
+
       await queryClient.invalidateQueries({ queryKey: githubRepoKeys.all });
     } catch (error) {
       console.error("Failed to trigger repo sync:", error);
@@ -99,6 +143,38 @@ export function SyncButton({ repoFullName, branch, status }: SyncButtonProps) {
     }
   }
 
+  async function handleUnsync() {
+    setIsUnsyncing(true);
+    try {
+      const result = await UnsyncRepoAction(repoFullName);
+      if (!result.ok) {
+        toast.add({
+          type: "error",
+          title: "Could not unsync repository",
+          description: result.error,
+        });
+        return;
+      }
+
+      setConfirmOpen(false);
+      toast.add({
+        type: "success",
+        title: "Space freed",
+        description: `Removed ${repoFullName} (${result.freedChunks.toLocaleString()} space freed).`,
+      });
+      await queryClient.invalidateQueries({ queryKey: githubRepoKeys.all });
+    } catch (error) {
+      console.error("Failed to unsync repo:", error);
+      toast.add({
+        type: "error",
+        title: "Could not unsync repository",
+        description: `Failed to remove vectors for ${repoFullName}.`,
+      });
+    } finally {
+      setIsUnsyncing(false);
+    }
+  }
+
   if (isRunning) {
     return (
       <Button
@@ -119,19 +195,76 @@ export function SyncButton({ repoFullName, branch, status }: SyncButtonProps) {
   }
 
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={isStarting}
-      onClick={handleSync}
-      className="h-7 shrink-0 border-border/70 px-3 text-xs font-medium hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400"
-    >
-      {isStarting ? (
-        <Loader2 className="size-3 animate-spin" />
-      ) : (
-        <RefreshCw className="size-3" />
-      )}
-      {label}
-    </Button>
+    <>
+      <div className="flex shrink-0 items-center gap-1">
+        {canUnsync ? (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            disabled={isStarting || isUnsyncing}
+            onClick={() => setConfirmOpen(true)}
+            aria-label={`Unsync ${repoFullName}`}
+            title="Remove synced repo and free space"
+            className="size-7 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        ) : null}
+
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isStarting || isUnsyncing}
+          onClick={handleSync}
+          className="h-7 shrink-0 border-border/70 px-3 text-xs font-medium hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400"
+        >
+          {isStarting ? (
+            <Loader2 className="size-3 animate-spin" />
+          ) : (
+            <RefreshCw className="size-3" />
+          )}
+          {label}
+        </Button>
+      </div>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Remove {repoFullName}?</DialogTitle>
+            <DialogDescription>
+              This clears its saved code and frees{" "}
+              <strong>1 repo slot</strong> and{" "}
+              <strong>{chunkCount.toLocaleString()} space</strong> so you can
+              sync another repository.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isUnsyncing}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Keep synced
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={isUnsyncing}
+              onClick={handleUnsync}
+              className="gap-1.5"
+            >
+              {isUnsyncing ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+              {isUnsyncing ? "Removing..." : "Unsync & free space"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

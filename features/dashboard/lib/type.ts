@@ -14,6 +14,7 @@ export type DashboardRepo = {
   language: string | null;
   stars: number;
   syncStatus?: RepoSyncStatus | null;
+  chunkCount?: number;
 };
 
 /**

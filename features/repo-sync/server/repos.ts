@@ -1,6 +1,8 @@
 import { inngest } from "@/app/inngest/client";
 import { getGithubApp } from "@/features/github/utils/github-app";
 import { prisma } from "@/utils/db";
+import { getPineconeIndex } from "@/utils/pinecone";
+import { buildRepoNamespace } from "./RepoSyncFunction";
 
 export type GithubRepo = {
     /** GitHub's numeric repo id, stored as a string for consistency with other ids. */
@@ -93,13 +95,75 @@ export async function cancelRepoSync(
     return;
   }
 
-  await inngest.send({
-    name: "repo/sync.cancelled",
-    data: { repoSyncId: repoSync.id },
-  });
-
+  // Reset DB status first so stuck "pending"/"syncing" rows always unlock
   await prisma.repoSync.update({
     where: { id: repoSync.id },
     data: { status: "failed" },
   });
+
+  try {
+    await inngest.send({
+      name: "repo/sync.cancelled",
+      data: { repoSyncId: repoSync.id },
+    });
+  } catch (error) {
+    console.warn("Could not send repo/sync.cancelled event to Inngest:", error);
+  }
+}
+
+export async function unsyncRepo(
+  installationId: number,
+  repoFullName: string
+): Promise<{ freedChunks: number }> {
+  const repoSync = await prisma.repoSync.findUnique({
+    where: { repoFullName },
+    select: {
+      id: true,
+      installationId: true,
+      status: true,
+      chunkCount: true,
+    },
+  });
+
+  if (!repoSync || repoSync.installationId !== installationId) {
+    return { freedChunks: 0 };
+  }
+
+  // Stop any in-flight sync run for this repo (best-effort)
+  if (repoSync.status === "pending" || repoSync.status === "syncing") {
+    try {
+      await inngest.send({
+        name: "repo/sync.cancelled",
+        data: { repoSyncId: repoSync.id },
+      });
+    } catch (error) {
+      console.warn(
+        "Could not send repo/sync.cancelled before unsync:",
+        error
+      );
+    }
+  }
+
+  // Delete all vectors in Pinecone for this repo namespace
+  const namespace = buildRepoNamespace(repoFullName);
+  const index = getPineconeIndex(namespace);
+
+  try {
+    await index.documents.delete({ deleteAll: true });
+  } catch (error) {
+    const status =
+      error && typeof error === "object" && "status" in error
+        ? error.status
+        : undefined;
+    if (status !== 404) {
+      throw error;
+    }
+  }
+
+  // Remove the RepoSync record to free 1 repo slot + all chunk quota
+  await prisma.repoSync.delete({
+    where: { id: repoSync.id },
+  });
+
+  return { freedChunks: repoSync.chunkCount };
 }

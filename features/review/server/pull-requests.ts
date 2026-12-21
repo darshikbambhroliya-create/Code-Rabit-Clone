@@ -92,8 +92,21 @@ async function fetchGithubPrStates(
 export async function getPullRequestHistory(
   installationId: number
 ): Promise<PullRequestHistoryItem[]> {
+  const syncedRepos = await prisma.repoSync.findMany({
+    where: { installationId, status: "synced" },
+    select: { repoFullName: true },
+  });
+
+  const syncedRepoNames = syncedRepos.map((repo) => repo.repoFullName);
+  if (syncedRepoNames.length === 0) {
+    return [];
+  }
+
   const rows = await prisma.pull_request.findMany({
-    where: { installationId },
+    where: {
+      installationId,
+      repoFullName: { in: syncedRepoNames },
+    },
     orderBy: { updatedAt: "desc" },
   });
 
