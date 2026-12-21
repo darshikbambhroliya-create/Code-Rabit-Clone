@@ -28,6 +28,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   githubApp     GithubInstallation?
+  aiConfig      UserAiConfig?
 
   @@unique([email])
   @@map("user")
@@ -126,4 +127,20 @@ model RepoSync {
 
   @@unique([repoFullName])
   @@map("repo_sync")
+}
+
+model UserAiConfig {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider        String
+  model           String
+  thinkingPower   String   @default("medium")
+  baseUrl         String?
+  encryptedApiKey String
+  apiKeyHint      String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("user_ai_config")
 }

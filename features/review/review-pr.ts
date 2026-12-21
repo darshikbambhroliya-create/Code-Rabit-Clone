@@ -4,6 +4,8 @@ import { getPullRequestFiles } from "./pr-files";
 import { chunkPrFiles } from "./chunkcode";
 import { generateReviewFunction } from "../ai/generateReview";
 import { postPrComment } from "../ai/postPrComment";
+import { hasUserByokKey } from "../ai/resolve-model";
+import { getUserByInstallationId } from "../github/action/installation";
 import { checkReviewQuota } from "../repo-sync/server/quota";
 import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
 import {
@@ -80,26 +82,40 @@ export const ReviewPrRequest = inngest.createFunction(
       };
     }
 
-    const reviewQuota = await step.run("check-review-quota", async () => {
-      return checkReviewQuota(PullRequest.installationId);
+    const ownerUserId = await step.run("get-owner-user", async () => {
+      return getUserByInstallationId(PullRequest.installationId);
     });
 
-    if (!reviewQuota.allowed) {
-      await step.run("mark-skipped-review-limit", async () => {
-        await prisma.pull_request.update({
-          where: { id: PullRequestId },
-          data: {
-            Status: "failed",
-            reviewComment: reviewQuota.reason,
-          },
-        });
+    // Users with their own API key (BYOK) get unlimited PR reviews
+    const usesOwnKey = await step.run("check-byok-key", async () => {
+      if (!ownerUserId) {
+        return false;
+      }
+      return hasUserByokKey(ownerUserId);
+    });
+
+    if (!usesOwnKey) {
+      const reviewQuota = await step.run("check-review-quota", async () => {
+        return checkReviewQuota(PullRequest.installationId);
       });
 
-      return {
-        PullRequestId,
-        status: "skipped",
-        reason: reviewQuota.reason,
-      };
+      if (!reviewQuota.allowed) {
+        await step.run("mark-skipped-review-limit", async () => {
+          await prisma.pull_request.update({
+            where: { id: PullRequestId },
+            data: {
+              Status: "failed",
+              reviewComment: reviewQuota.reason,
+            },
+          });
+        });
+
+        return {
+          PullRequestId,
+          status: "skipped",
+          reason: reviewQuota.reason,
+        };
+      }
     }
     const chunks = await step.run("breakdown-code", async () => {
       const files = await getPullRequestFiles(
@@ -150,6 +166,7 @@ export const ReviewPrRequest = inngest.createFunction(
 
     const review = await step.run("generate-ai-comment", async () => {
       return generateReviewFunction({
+        userId: ownerUserId ?? undefined,
         repoFullName: PullRequest.repoFullName,
         title: PullRequest.title,
         chunks,
