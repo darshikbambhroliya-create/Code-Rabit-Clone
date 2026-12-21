@@ -1,8 +1,9 @@
 import { generateText } from "ai";
-import { RapidRouter } from ".";
 import { CodeChunk } from "../review/types/review";
+import { resolveAiModel } from "./resolve-model";
 
 type reviewInput = {
+  userId?: string;
   repoFullName: string;
   title: string;
   chunks: CodeChunk[];
@@ -77,16 +78,36 @@ ${chunk.text}
 `
     )
     .join("\n---\n");
-  const { text } = await generateText({
-    model: RapidRouter.chat("google/gemma-4-31b-it:free"),
-    system: SYSTEM_PROMPT,
-    prompt: `RepositoryFullName: ${input.repoFullName}
+  const resolved = await resolveAiModel(input.userId);
+
+  try {
+    const { text } = await generateText({
+      model: resolved.model,
+      system: SYSTEM_PROMPT,
+      prompt: `RepositoryFullName: ${input.repoFullName}
 PullRequestTitle: ${input.title}
 ${repoContextSection}
 ${prContextSection}
 Review these code changes:
 ${diff}
     `,
-  });
-  return text;
+      ...(resolved.reasoningEffort
+        ? {
+            providerOptions: {
+              openai: { reasoningEffort: resolved.reasoningEffort },
+            },
+          }
+        : {}),
+    });
+    return text;
+  } catch (error) {
+    if (resolved.isByok) {
+      const detail =
+        error instanceof Error ? error.message : "Unknown provider error";
+      throw new Error(
+        `Your ${resolved.label} API key (${resolved.modelId}) failed: ${detail}`
+      );
+    }
+    throw error;
+  }
 }
