@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import {
   AlertOctagon,
@@ -14,6 +15,7 @@ import {
   GitPullRequestClosed,
   Loader2,
   MessageSquareText,
+  RefreshCw,
   Search,
   Sparkles,
   User,
@@ -262,6 +264,8 @@ function ReviewBreakdown({ review }: { review: ParsedReview }) {
 }
 
 export function PullRequestList({ pullRequests }: Props) {
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
   const [search, setSearch] = useState("");
   const [selectedRepo, setSelectedRepo] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
@@ -282,6 +286,39 @@ export function PullRequestList({ pullRequests }: Props) {
       ),
     [pullRequests, localStates]
   );
+
+  // Auto-refresh on tab focus and every 5s while any PR is still reviewing (no hard reload needed)
+  useEffect(() => {
+    const hasActiveReview = effectivePrs.some(
+      (pr) =>
+        pr.prState !== "merged" &&
+        (pr.status.toLowerCase() === "pending" ||
+          pr.status.toLowerCase() === "processing")
+    );
+
+    const handleFocus = () => {
+      startRefresh(() => {
+        router.refresh();
+      });
+    };
+
+    window.addEventListener("focus", handleFocus);
+
+    const intervalId = hasActiveReview
+      ? window.setInterval(() => {
+          startRefresh(() => {
+            router.refresh();
+          });
+        }, 5000)
+      : undefined;
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      if (intervalId) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [effectivePrs, router]);
 
   async function handleTogglePrState(
     pr: PullRequestHistoryItem,
@@ -460,6 +497,22 @@ export function PullRequestList({ pullRequests }: Props) {
               {issuesCount} with issues
             </div>
           ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isRefreshing}
+            onClick={() =>
+              startRefresh(() => {
+                router.refresh();
+              })
+            }
+            className="h-7 gap-1.5 px-2.5 text-xs"
+          >
+            <RefreshCw
+              className={cn("size-3", isRefreshing && "animate-spin")}
+            />
+            {isRefreshing ? "Refreshing..." : "Refresh"}
+          </Button>
         </div>
       </div>
 

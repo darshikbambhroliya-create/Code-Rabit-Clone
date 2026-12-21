@@ -1,3 +1,8 @@
+import { revalidatePath } from "next/cache";
+import {
+  buildPrNameSpace,
+  deletePrNamespace,
+} from "@/features/review/vector";
 import { prisma } from "@/utils/db";
 import { getGithubApp } from "../utils/github-app";
 import { savePullRequest } from "../action/installation";
@@ -12,6 +17,7 @@ export type PullRequestWebhookPayload = {
     user: { login: string } | null;
     head: { sha: string };
     base: { ref: string };
+    merged?: boolean;
   };
 };
 
@@ -43,6 +49,29 @@ export async function handleGithubWebhook(req: Request) {
 
   const event = JSON.parse(payload) as PullRequestWebhookPayload;
 
+  // When a PR is merged (or closed), remove its temporary PR diff vectors from Pinecone
+  if (event.action === "closed") {
+    const prNamespace = buildPrNameSpace(
+      event.repository.full_name,
+      event.pull_request.number
+    );
+    try {
+      await deletePrNamespace(prNamespace);
+    } catch (error) {
+      console.warn(
+        `Could not clean up Pinecone namespace ${prNamespace}:`,
+        error
+      );
+    }
+
+    revalidatePath("/dashboard/PullRequests");
+    return Response.json({
+      receive: true,
+      cleaned: prNamespace,
+      merged: Boolean(event.pull_request.merged),
+    });
+  }
+
   if (!REVIEWABLE_ACTIONS.includes(event.action)) {
     return Response.json({ receive: true });
   }
@@ -62,6 +91,7 @@ export async function handleGithubWebhook(req: Request) {
   }
 
   await savePullRequest(event);
+  revalidatePath("/dashboard/PullRequests");
 
   return Response.json({ receive: true });
 }

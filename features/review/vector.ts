@@ -80,3 +80,20 @@ export async function searchPRcontext(namespace: string, query: string) {
     throw error;
   }
 }
+
+export async function deletePrNamespace(namespace: string) {
+  const index = getPineconeIndex(namespace);
+
+  try {
+    await index.documents.delete({ deleteAll: true });
+  } catch (error) {
+    const status =
+      error && typeof error === "object" && "status" in error
+        ? error.status
+        : undefined;
+
+    if (status !== 404) {
+      throw error;
+    }
+  }
+}
