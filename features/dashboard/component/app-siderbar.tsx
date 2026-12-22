@@ -65,7 +65,7 @@ export function AppSidebar() {
           <div className="overflow-hidden rounded-lg border border-border/60 bg-background shadow-xs transition-transform group-hover:scale-105">
             <Image
               src="/logo.png"
-              alt="ChaiCodeReview"
+              alt="MergeStamp"
               width={32}
               height={32}
               className="shrink-0"
@@ -73,7 +73,7 @@ export function AppSidebar() {
           </div>
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-sm font-semibold tracking-tight">
-              ChaiCodeReview
+              MergeStamp
             </span>
             <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
               AI
@@ -105,14 +105,16 @@ export function AppSidebar() {
                       className={cn(
                         "h-9 rounded-lg px-2.5 text-sm font-medium transition-colors",
                         isActive
-                          ? "bg-primary/10 text-primary shadow-xs hover:bg-primary/15 hover:text-primary"
+                          ? "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 hover:text-primary-foreground"
                           : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                       )}
                     >
                       <item.icon
                         className={cn(
                           "size-4 shrink-0",
-                          isActive ? "text-primary" : "text-muted-foreground"
+                          isActive
+                            ? "text-primary-foreground"
+                            : "text-muted-foreground"
                         )}
                       />
                       <span>{item.title}</span>

@@ -4,14 +4,20 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
-  Database,
+  ChevronRight,
   FolderGit2,
   GitBranch,
   GitPullRequest,
+  KeyRound,
+  RefreshCw,
   Settings,
   Sparkles,
 } from "lucide-react";
+import {
+  HankoStamp,
+  PagodaScene,
+  SakuraBranch,
+} from "@/components/japanese-art";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,6 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getUserAiConfig } from "@/features/ai/resolve-model";
 import { requireAuth } from "@/features/auth/actions";
 import { DashboardHeader } from "@/features/dashboard/component/dashboardHeader";
 import { statusBadge } from "@/features/dashboard/component/status-style";
@@ -28,6 +35,7 @@ import {
   getInstallationStatus,
   getUserInstallationId,
 } from "@/features/github/action/installation";
+import { FREE_MAX_REPOS } from "@/features/repo-sync/server/quota";
 import { cn } from "@/lib/utils";
 
 function getStatusTone(
@@ -53,98 +61,162 @@ async function DashboardContent() {
   const session = await requireAuth();
   const userId = session.user.id;
 
-  const [installation, installationId] = await Promise.all([
+  const [installation, installationId, aiConfig] = await Promise.all([
     getInstallationStatus(userId),
     getUserInstallationId(userId),
+    getUserAiConfig(userId).catch(() => null),
   ]);
 
   const stats = await getDashboardStats(installationId);
   const firstName = getFirstName(session.user.name, session.user.email);
-  const reviewRate =
-    stats.totalPrs > 0
-      ? Math.round((stats.reviewedPrs / stats.totalPrs) * 100)
-      : 0;
   const attentionCount =
     stats.activePrs + stats.failedPrs + stats.syncingRepos + stats.failedRepos;
+  const syncPercent = Math.min(
+    100,
+    Math.round((stats.syncedRepos / FREE_MAX_REPOS) * 100)
+  );
 
   return (
-    <div className="space-y-6 pt-6">
-      {/* Welcome Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-gradient-to-br from-blue-500/10 via-background to-emerald-500/5 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-4 pt-6 sm:space-y-5">
+      {/* Bento Row 1: Wide Welcome Card (7) + Stacked Repos Stats (5) */}
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
+        {/* Welcome Bento Card with Sakura Branch, Pagoda Enso & Seigaiha Waves */}
+        <div className="relative isolate flex min-h-[248px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card p-6 shadow-xs sm:p-7 lg:col-span-7">
+          <SakuraBranch className="absolute -top-3 -right-6 -z-10 w-[230px] text-foreground/85 sm:w-[270px]" />
+          <PagodaScene
+            variant="enso"
+            className="absolute right-4 -bottom-2 -z-10 w-[145px] text-foreground/55 sm:right-6 sm:w-[175px]"
+          />
+          <div className="bg-seigaiha pointer-events-none absolute inset-x-0 bottom-0 -z-20 h-20 opacity-65 [mask-image:linear-gradient(to_top,#000_0%,transparent_100%)]" />
+
+          <div className="relative z-10 max-w-md space-y-2.5">
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Welcome back, {firstName}
+            </h2>
+
             <span
               className={cn(
                 statusBadge(installation.connected ? "success" : "warning"),
-                "rounded-full px-2.5"
+                "gap-1.5 rounded-full px-2.5"
               )}
             >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  installation.connected ? "bg-emerald-500" : "bg-amber-500"
+                )}
+              />
               {installation.connected
                 ? `GitHub connected${installation.accountLogin ? ` · @${installation.accountLogin}` : ""}`
                 : "GitHub App not connected"}
             </span>
+
+            <p className="text-sm text-muted-foreground">
+              {installation.connected
+                ? "Monitor your synced repositories and recent pull request activity."
+                : "Connect your GitHub App to sync repositories and get automated AI reviews."}
+            </p>
           </div>
 
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Welcome back, {firstName}
-          </h2>
-          <p className="max-w-xl text-sm text-muted-foreground">
-            {installation.connected
-              ? "Monitor synced codebases, index coverage, and automated AI pull request reviews."
-              : "Connect your GitHub App to start indexing repositories and reviewing pull requests automatically."}
-          </p>
+          <div className="relative z-10 mt-6 flex flex-wrap items-center gap-2.5">
+            {installation.connected ? (
+              <>
+                <Button
+                  size="sm"
+                  nativeButton={false}
+                  render={<Link href="/dashboard/Repos" />}
+                >
+                  <FolderGit2 className="size-3.5" />
+                  Repositories
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href="/dashboard/PullRequests" />}
+                  className="bg-background/70 backdrop-blur-xs"
+                >
+                  <GitPullRequest className="size-3.5" />
+                  Pull Requests
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <Link href="/dashboard/settings" aria-label="Settings" />
+                  }
+                  className="bg-background/70 backdrop-blur-xs"
+                >
+                  <Settings className="size-3.5" />
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                nativeButton={false}
+                render={<Link href="/dashboard/GithubApp" />}
+              >
+                Connect GitHub App
+                <ArrowRight className="size-3.5" />
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {installation.connected ? (
-            <>
-              <Button
-                size="sm"
-                nativeButton={false}
-                render={<Link href="/dashboard/Repos" />}
-              >
-                <FolderGit2 className="size-3.5" />
-                Repositories
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                nativeButton={false}
-                render={<Link href="/dashboard/PullRequests" />}
-              >
-                <GitPullRequest className="size-3.5" />
-                Pull Requests
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="outline"
-                nativeButton={false}
-                render={
-                  <Link href="/dashboard/settings" aria-label="Settings" />
-                }
-              >
-                <Settings className="size-3.5" />
-              </Button>
-            </>
-          ) : (
-            <Button
-              size="sm"
-              nativeButton={false}
-              render={<Link href="/dashboard/GithubApp" />}
-            >
-              Connect GitHub App
-              <ArrowRight className="size-3.5" />
-            </Button>
-          )}
+        {/* Right Stacked Stat Bento Tiles */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+          <Card className="flex flex-col justify-between border-border bg-card shadow-xs">
+            <CardHeader className="pb-1">
+              <CardDescription className="text-xs font-medium">
+                Total Repositories
+              </CardDescription>
+              <CardTitle className="text-4xl font-semibold tracking-tight tabular-nums">
+                {stats.totalRepos !== null ? stats.totalRepos : "—"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              {installation.connected
+                ? "Accessible via GitHub App"
+                : "Connect GitHub App to load"}
+            </CardContent>
+          </Card>
+
+          <Card className="flex flex-col justify-between border-border bg-card shadow-xs">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-medium">
+                Synced Repositories
+              </CardDescription>
+              <CardTitle className="text-3xl font-semibold tracking-tight tabular-nums">
+                {stats.syncedRepos}
+                <span className="ml-1.5 text-lg font-normal text-muted-foreground">
+                  / {FREE_MAX_REPOS}
+                </span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-primary to-brand-gold transition-all"
+                  style={{ width: `${syncPercent}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {stats.syncingRepos > 0
+                  ? `${stats.syncingRepos} currently syncing`
+                  : "Ready for AI reviews"}
+              </p>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
-      {/* Onboarding Steps (when not connected) */}
+      {/* Onboarding Steps (shown only when GitHub App is not connected) */}
       {!installation.connected ? (
-        <Card className="border-dashed bg-muted/20">
+        <Card className="border-dashed border-primary/35 bg-muted/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="size-4 text-blue-500" />
+              <Sparkles className="size-4 text-primary" />
               Get started in 3 steps
             </CardTitle>
             <CardDescription>
@@ -161,8 +233,8 @@ async function DashboardContent() {
               },
               {
                 step: "2",
-                title: "Sync a codebase",
-                text: "Index your repo files into Pinecone for full-context PR reviews.",
+                title: "Sync a repository",
+                text: "Sync your repository so the AI understands your codebase.",
                 href: "/dashboard/Repos",
               },
               {
@@ -175,12 +247,12 @@ async function DashboardContent() {
               <Link
                 key={item.step}
                 href={item.href}
-                className="group rounded-xl border border-border/70 bg-background p-4 transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/45 hover:bg-primary/5"
               >
-                <span className="inline-flex size-6 items-center justify-center rounded-full bg-blue-500/10 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                <span className="inline-flex size-6 items-center justify-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
                   {item.step}
                 </span>
-                <p className="mt-3 text-sm font-semibold group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                <p className="mt-3 text-sm font-semibold group-hover:text-primary">
                   {item.title}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -192,82 +264,49 @@ async function DashboardContent() {
         </Card>
       ) : null}
 
-      {/* Summary Stat Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-border/70">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardDescription className="text-xs font-medium">
-                Synced repositories
-              </CardDescription>
-              <FolderGit2 className="size-4 text-emerald-500" />
-            </div>
-            <CardTitle className="text-3xl font-semibold tabular-nums">
-              {stats.syncedRepos}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {stats.syncingRepos > 0
-              ? `${stats.syncingRepos} currently syncing`
-              : "Ready for context-aware reviews"}
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/70">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardDescription className="text-xs font-medium">
-                Code chunks indexed
-              </CardDescription>
-              <Database className="size-4 text-blue-500" />
-            </div>
-            <CardTitle className="text-3xl font-semibold tabular-nums">
-              {stats.totalChunks.toLocaleString()}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            Stored in Pinecone document namespaces
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/70">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardDescription className="text-xs font-medium">
-                PRs reviewed
-              </CardDescription>
-              <CheckCircle2 className="size-4 text-purple-500" />
-            </div>
-            <CardTitle className="text-3xl font-semibold tabular-nums">
-              {stats.reviewedPrs}
-              <span className="ml-1.5 text-sm font-normal text-muted-foreground">
-                / {stats.totalPrs}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-purple-500 transition-all"
-                style={{ width: `${reviewRate}%` }}
+      {/* Bento Row 2: AI API Key + Active & Failed + Quick Actions */}
+      <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
+        {/* AI API Key Bento Card */}
+        <Link href="/dashboard/settings" className="group block">
+          <Card className="flex h-full flex-col justify-between border-border bg-card shadow-xs transition-colors group-hover:border-primary/45">
+            <CardHeader className="pb-2">
+              <div className="flex items-start justify-between gap-2">
+                <CardDescription className="text-xs font-medium">
+                  AI API Key
+                </CardDescription>
+                <HankoStamp char="鍵" className="size-7 text-xs" />
+              </div>
+              <CardTitle className="text-2xl font-semibold tracking-tight">
+                {aiConfig ? "Connected" : "Not added"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex items-center gap-2 truncate text-xs text-muted-foreground">
+              <KeyRound
+                className={cn(
+                  "size-3.5 shrink-0",
+                  aiConfig ? "text-emerald-500" : "text-amber-500"
+                )}
               />
-            </div>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {reviewRate}% completion rate
-            </p>
-          </CardContent>
-        </Card>
+              <span className="truncate font-mono">
+                {aiConfig
+                  ? `${aiConfig.model} · ${aiConfig.thinkingPower}`
+                  : "Add key in Settings to sync"}
+              </span>
+            </CardContent>
+          </Card>
+        </Link>
 
+        {/* Active & Failed Bento Card */}
         <Card
           className={cn(
-            "border-border/70",
-            stats.failedPrs + stats.failedRepos > 0 && "border-amber-500/35"
+            "flex flex-col justify-between border-border bg-card shadow-xs",
+            stats.failedPrs + stats.failedRepos > 0 && "border-amber-500/40"
           )}
         >
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardDescription className="text-xs font-medium">
-                Active &amp; failed
+                Active &amp; Failed
               </CardDescription>
               <AlertTriangle
                 className={cn(
@@ -278,25 +317,84 @@ async function DashboardContent() {
                 )}
               />
             </div>
-            <CardTitle className="text-3xl font-semibold tabular-nums">
+            <CardTitle className="text-4xl font-semibold tracking-tight tabular-nums">
               {attentionCount}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground tabular-nums">
-            {stats.activePrs + stats.syncingRepos} in progress ·{" "}
-            {stats.failedPrs + stats.failedRepos} failed
+          <CardContent className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            <span
+              className={cn(
+                "size-2 rounded-full",
+                attentionCount === 0
+                  ? "bg-emerald-500"
+                  : stats.failedPrs + stats.failedRepos > 0
+                    ? "bg-amber-500"
+                    : "bg-indigo-500"
+              )}
+            />
+            {attentionCount === 0
+              ? "All queues clear"
+              : `${stats.activePrs + stats.syncingRepos} in progress · ${stats.failedPrs + stats.failedRepos} failed`}
+          </CardContent>
+        </Card>
+
+        {/* Quick Actions Bento Card */}
+        <Card className="flex flex-col justify-between border-border bg-card shadow-xs">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription className="text-xs font-medium">
+                Quick Actions
+              </CardDescription>
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                ready
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-1.5 pt-0">
+            <Link
+              href="/dashboard/Repos"
+              className="flex items-center justify-between rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span className="inline-flex items-center gap-2">
+                <RefreshCw className="size-3.5 text-primary" />
+                Sync Repositories
+              </span>
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+            </Link>
+            <Link
+              href="/dashboard/PullRequests"
+              className="flex items-center justify-between rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span className="inline-flex items-center gap-2">
+                <GitPullRequest className="size-3.5 text-primary" />
+                Review Pull Requests
+              </span>
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+            </Link>
+            <Link
+              href="/dashboard/settings"
+              className="flex items-center justify-between rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span className="inline-flex items-center gap-2">
+                <KeyRound className="size-3.5 text-primary" />
+                Configure AI Key
+              </span>
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+            </Link>
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent Activity Grid */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Bento Row 3: Recent Activity Feeds */}
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
         {/* Recent Pull Requests */}
-        <Card className="overflow-hidden border-border/70">
+        <Card className="relative isolate overflow-hidden border-border bg-card shadow-xs">
+          <div className="bg-seigaiha pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 opacity-40 [mask-image:linear-gradient(to_top,#000_0%,transparent_100%)]" />
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/20 py-4">
             <div>
               <CardTitle className="text-sm font-semibold">
-                Recent pull requests
+                Recent Pull Requests
               </CardTitle>
               <CardDescription className="text-xs">
                 Latest webhook activity across your repos.
@@ -332,7 +430,7 @@ async function DashboardContent() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-blue-600 tabular-nums dark:text-blue-400">
+                      <span className="text-xs font-medium text-primary tabular-nums">
                         #{pr.prNumber}
                       </span>
                       <p className="truncate text-sm font-medium">{pr.title}</p>
@@ -359,15 +457,16 @@ async function DashboardContent() {
           </CardContent>
         </Card>
 
-        {/* Recent Repo Syncs */}
-        <Card className="overflow-hidden border-border/70">
+        {/* Recent Repository Syncs */}
+        <Card className="relative isolate overflow-hidden border-border bg-card shadow-xs">
+          <div className="bg-seigaiha pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 opacity-40 [mask-image:linear-gradient(to_top,#000_0%,transparent_100%)]" />
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/20 py-4">
             <div>
               <CardTitle className="text-sm font-semibold">
-                Recent repository syncs
+                Recent Repository Syncs
               </CardTitle>
               <CardDescription className="text-xs">
-                Latest codebase indexing jobs.
+                Latest repository sync activity.
               </CardDescription>
             </div>
             <Button
@@ -396,19 +495,16 @@ async function DashboardContent() {
                 <Link
                   key={sync.id}
                   href="/dashboard/Repos"
-                  className="flex items-start justify-between gap-3 p-4 transition-colors hover:bg-muted/30"
+                  className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-muted/30"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <p className="truncate text-sm font-medium">
                       {sync.repoFullName}
                     </p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        <GitBranch className="size-3 text-blue-500/80" />
+                      <span className="inline-flex items-center gap-1 rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px]">
+                        <GitBranch className="size-3 text-primary/80" />
                         {sync.branch}
-                      </span>
-                      <span className="tabular-nums">
-                        {sync.chunkCount.toLocaleString()} chunks
                       </span>
                       <span>
                         {sync.syncedAt
@@ -442,17 +538,23 @@ async function DashboardContent() {
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6 pt-6">
-      <div className="h-32 animate-pulse rounded-2xl border border-border/60 bg-muted/40" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
+    <div className="space-y-5 pt-6">
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="h-[248px] animate-pulse rounded-xl border border-border/60 bg-muted/40 lg:col-span-7" />
+        <div className="grid gap-4 lg:col-span-5">
+          <div className="h-[116px] animate-pulse rounded-xl border border-border/60 bg-muted/40" />
+          <div className="h-[116px] animate-pulse rounded-xl border border-border/60 bg-muted/40" />
+        </div>
+      </div>
+      <div className="grid gap-5 md:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
           <div
             key={index}
-            className="h-32 animate-pulse rounded-xl border border-border/60 bg-muted/40"
+            className="h-36 animate-pulse rounded-xl border border-border/60 bg-muted/40"
           />
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <div className="h-72 animate-pulse rounded-xl border border-border/60 bg-muted/40" />
         <div className="h-72 animate-pulse rounded-xl border border-border/60 bg-muted/40" />
       </div>

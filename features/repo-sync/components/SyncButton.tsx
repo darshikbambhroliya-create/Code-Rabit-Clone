@@ -217,7 +217,7 @@ export function SyncButton({
           variant="outline"
           disabled={isStarting || isUnsyncing}
           onClick={handleSync}
-          className="h-7 shrink-0 border-border/70 px-3 text-xs font-medium hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400"
+          className="h-7 shrink-0 border-border/70 px-3 text-xs font-medium hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
         >
           {isStarting ? (
             <Loader2 className="size-3 animate-spin" />

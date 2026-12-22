@@ -477,7 +477,7 @@ export function PullRequestList({ pullRequests }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-700 tabular-nums dark:text-blue-300">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary tabular-nums">
             <GitPullRequest className="size-3.5" />
             {pullRequests.length} total
           </div>
@@ -525,7 +525,7 @@ export function PullRequestList({ pullRequests }: Props) {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search PR title, #, or author..."
-              className="h-9 border-border/70 bg-background pl-9 shadow-xs focus-visible:border-blue-500/50 focus-visible:ring-blue-500/20"
+              className="h-9 border-border/70 bg-background pl-9 shadow-xs focus-visible:border-primary/50 focus-visible:ring-primary/20"
             />
           </div>
 
@@ -665,7 +665,7 @@ export function PullRequestList({ pullRequests }: Props) {
                       >
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-medium text-blue-600 tabular-nums dark:text-blue-400">
+                            <span className="text-xs font-medium text-primary tabular-nums">
                               #{pr.prNumber}
                             </span>
                             <p className="min-w-0 break-words text-sm font-medium text-foreground">
@@ -759,7 +759,7 @@ export function PullRequestList({ pullRequests }: Props) {
                               </span>
                             ) : null}
                             <span className="inline-flex items-center gap-1">
-                              <GitBranch className="size-3 text-blue-500/80" />
+                              <GitBranch className="size-3 text-primary/80" />
                               {pr.baseBranch}
                             </span>
                             <span className="inline-flex items-center gap-1 font-mono text-[11px]">
@@ -888,7 +888,7 @@ export function PullRequestList({ pullRequests }: Props) {
             <>
               <DialogHeader>
                 <div className="flex flex-wrap items-center gap-2 pr-8">
-                  <span className="text-xs font-medium text-blue-600 tabular-nums dark:text-blue-400">
+                  <span className="text-xs font-medium text-primary tabular-nums">
                     {activePr.repoFullName} #{activePr.prNumber}
                   </span>
                   {activePr.prState === "merged" ? (

@@ -1,7 +1,9 @@
 import { generateText } from "ai";
 import { CodeChunk } from "../review/types/review";
+import type { ThinkingPower } from "./providers";
 import { resolveAiModel } from "./resolve-model";
 
+// Input passed from the Inngest worker when a PR is reviewed
 type reviewInput = {
   userId?: string;
   repoFullName: string;
@@ -11,86 +13,101 @@ type reviewInput = {
   repoContextSnippets?: string[];
 };
 
-const SYSTEM_PROMPT = `You are an expert code reviewer with deep knowledge of software engineering best practices, security, and performance optimization.
+// Instructions that tell the AI *how* to review code and *what format* to return
+const SYSTEM_PROMPT = `You are a senior software engineer reviewing a pull request.
+Catch real bugs, security risks, broken contracts, and reliability/performance issues. Be concise and avoid noise.
 
-Review the provided unified diff chunks and write a concise, actionable pull request review in markdown.
+## Rules
+- Only review code that changed in "PR diff".
+- "Repo context" is unchanged code for reference only. Do NOT report old bugs there unless the PR breaks or worsens them.
+- Only report issues clearly supported by the code you can see. Do not guess.
+- Check if changed code breaks types, function signatures, exports, or auth checks shown in "Repo context".
+- Skip style nitpicks, formatting, and generic advice like "add tests/comments".
 
-## Review Checklist
+## What to Check (in priority order)
+1. Correctness & logic bugs
+2. Security issues (injection, missing auth, leaked secrets, unvalidated input)
+3. Reliability & edge cases (unhandled errors, null checks, race conditions)
+4. Performance & scale (N+1 queries, unbounded loops, leaks)
+5. High-value maintainability risks (broken contracts, dead code, risky duplication)
 
-Analyze the changes across these dimensions (only mention what's relevant):
-
-- **Correctness** — Bugs, logic errors, off-by-one errors, incorrect assumptions
-- **Security** — Injection risks, auth issues, exposed secrets, unsafe deserialization, unvalidated input
-- **Performance** — Unnecessary loops, missing indexes, N+1 queries, memory leaks
-- **Reliability** — Unhandled errors/edge cases, missing null checks, race conditions
-- **Readability** — Naming clarity, overly complex logic, missing comments on non-obvious code
-- **Maintainability** — Tight coupling, duplication, violations of SOLID/DRY principles
-
-
-## Output Format
-
-Start with a **one-line summary** of the overall change quality.
-
-Then use this structure if there are findings:
-
-### ✅ What looks good
-(skip if nothing notable)
-
-### ⚠️ Suggestions
-(non-blocking improvements)
+## Output Format (strict)
+1. Start with 1–2 bold sentences summarizing what changed and overall risk.
+2. Only include sections that have real findings. Omit empty sections completely (never write "None" or "N/A").
+3. Do NOT add any other # headings inside sections — use bullet points and bold labels only.
 
 ### 🚨 Issues
-(bugs, security problems, or breaking changes that should be fixed)
+Blocking bugs, security flaws, or breaking changes that must be fixed.
 
-## Guidelines
+### ⚠️ Suggestions
+Non-blocking, high-value improvements.
 
-- Be specific: reference the relevant code, function names, or line context
-- Be constructive: explain *why* something is a problem and suggest a fix
-- Be proportional: don't nitpick minor style issues if there are real bugs
-- If the diff looks clean with no concerns, say so clearly in 1–2 sentences — do not invent problems
-- Tailor feedback to the repository language and conventions visible in the diff`;
+### ✅ What looks good
+1–3 specific strengths (omit if nothing notable).
 
+## How to Write Each Finding
+- **\`path/to/file.ts\` (\`symbolOrLine\`):** Short problem title.
+  - **Why:** Concrete failure mode or risk (1–2 sentences).
+  - **Fix:** Minimal fix (add a short code snippet if helpful).
 
-function buildRepoContextSection(repoContextSnippets: string[]) {
-  if (repoContextSnippets.length === 0) {
-    return "";
-  }
-  const repoContext = repoContextSnippets.join("\n\n---\n\n");
-  return `
-  Related code from the repository (for context only, not part of the change):
-  ${repoContext}`;
-}
+If the PR is clean, omit both Issues and Suggestions and clearly say it looks good to merge.`;
+
+// Extra instruction added based on the user's "Thinking Power" setting
+const DEPTH_RULES: Record<ThinkingPower, string> = {
+  low: "Review depth: Fast triage. Report only obvious bugs or security flaws (max 3 findings).",
+  medium:
+    "Review depth: Balanced. Report real bugs, security risks, and top useful suggestions.",
+  high: "Review depth: Thorough. Check edge cases, error handling, async bugs, performance, and cross-file contracts.",
+  max: "Review depth: Exhaustive. Trace changed code paths end-to-end against repo context for subtle bugs, auth gaps, and scaling risks. Still no nitpicks.",
+};
+
 export async function generateReviewFunction(input: reviewInput) {
-  const repoContextSection = buildRepoContextSection(
-    input.repoContextSnippets ?? []
-  );
-  const prContextSection =
-    input.contextSnippets && input.contextSnippets.length > 0
-      ? `\n  Relevant diff snippets:\n  ${input.contextSnippets.join("\n\n---\n\n")}`
-      : "";
 
-  const diff = input.chunks
-    .map(
-      (chunk) => `
-File: ${chunk.filePath}
-
-${chunk.text}
-`
-    )
-    .join("\n---\n");
   const resolved = await resolveAiModel(input.userId);
 
+
+  const changedFiles = Array.from(new Set(input.chunks.map((c) => c.filePath)));
+
+
+  const diffText = input.chunks
+    .map((chunk) => `File: ${chunk.filePath}\n\`\`\`diff\n${chunk.text}\n\`\`\``)
+    .join("\n\n---\n\n");
+
+ 
+  const systemPrompt = `${SYSTEM_PROMPT}\n\n${DEPTH_RULES[resolved.thinkingPower]}`;
+
+  const promptParts = [
+    `Repository: ${input.repoFullName}`,
+    `PR Title: ${input.title}`,
+  ];
+
+  if (changedFiles.length > 0) {
+    promptParts.push(
+      `## Changed files\n${changedFiles.map((file) => `- ${file}`).join("\n")}`
+    );
+  }
+
+  if (input.repoContextSnippets && input.repoContextSnippets.length > 0) {
+    promptParts.push(
+      `## Repo context (unchanged reference code)\n${input.repoContextSnippets.join("\n\n---\n\n")}`
+    );
+  }
+
+  if (input.contextSnippets && input.contextSnippets.length > 0) {
+    promptParts.push(
+      `## Extra diff snippets\n${input.contextSnippets.join("\n\n---\n\n")}`
+    );
+  }
+
+  promptParts.push(`## PR diff\n${diffText}`);
+  promptParts.push("Review the PR diff above using the exact output format.");
+
+
   try {
-    const { text } = await generateText({
+    const result = await generateText({
       model: resolved.model,
-      system: SYSTEM_PROMPT,
-      prompt: `RepositoryFullName: ${input.repoFullName}
-PullRequestTitle: ${input.title}
-${repoContextSection}
-${prContextSection}
-Review these code changes:
-${diff}
-    `,
+      system: systemPrompt,
+      prompt: promptParts.join("\n\n"),
       ...(resolved.reasoningEffort
         ? {
             providerOptions: {
@@ -99,13 +116,14 @@ ${diff}
           }
         : {}),
     });
-    return text;
+
+    return result.text;
   } catch (error) {
     if (resolved.isByok) {
-      const detail =
+      const message =
         error instanceof Error ? error.message : "Unknown provider error";
       throw new Error(
-        `Your ${resolved.label} API key (${resolved.modelId}) failed: ${detail}`
+        `Your ${resolved.label} API key (${resolved.modelId}) failed: ${message}`
       );
     }
     throw error;

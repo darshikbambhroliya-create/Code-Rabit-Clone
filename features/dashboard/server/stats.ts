@@ -1,3 +1,4 @@
+import { getGithubApp } from "@/features/github/utils/github-app";
 import { prisma } from "@/utils/db";
 
 export type RecentPrItem = {
@@ -23,6 +24,7 @@ export type RecentSyncItem = {
 };
 
 export type DashboardStats = {
+  totalRepos: number | null;
   syncedRepos: number;
   syncingRepos: number;
   failedRepos: number;
@@ -36,6 +38,7 @@ export type DashboardStats = {
 };
 
 const EMPTY_STATS: DashboardStats = {
+  totalRepos: null,
   syncedRepos: 0,
   syncingRepos: 0,
   failedRepos: 0,
@@ -48,6 +51,22 @@ const EMPTY_STATS: DashboardStats = {
   recentSyncs: [],
 };
 
+async function getTotalGithubRepos(
+  installationId: number
+): Promise<number | null> {
+  try {
+    const app = getGithubApp();
+    const octokit = await app.getInstallationOctokit(installationId);
+    const { data } = await octokit.request("GET /installation/repositories", {
+      per_page: 1,
+      page: 1,
+    });
+    return data.total_count;
+  } catch {
+    return null;
+  }
+}
+
 export async function getDashboardStats(
   installationId: number | null
 ): Promise<DashboardStats> {
@@ -56,6 +75,7 @@ export async function getDashboardStats(
   }
 
   const [
+    totalRepos,
     syncedRepos,
     syncingRepos,
     failedRepos,
@@ -67,6 +87,7 @@ export async function getDashboardStats(
     recentPrRows,
     recentSyncRows,
   ] = await Promise.all([
+    getTotalGithubRepos(installationId),
     prisma.repoSync.count({
       where: { installationId, status: "synced" },
     }),
@@ -125,6 +146,7 @@ export async function getDashboardStats(
   ]);
 
   return {
+    totalRepos,
     syncedRepos,
     syncingRepos,
     failedRepos,

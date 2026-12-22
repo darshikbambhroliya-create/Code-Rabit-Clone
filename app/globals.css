@@ -7,6 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-indigo: var(--brand-indigo);
+  --color-brand-matcha: var(--brand-matcha);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-mono);
   --font-heading: var(--font-geist-sans);
@@ -42,79 +45,87 @@
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.7);
+  --radius-3xl: calc(var(--radius) * 2.1);
+  --radius-4xl: calc(var(--radius) * 2.5);
 }
 
 :root {
-  --background: oklch(0.99 0.002 247);
-  --foreground: oklch(0.16 0.015 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.16 0.015 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.16 0.015 260);
-  --primary: oklch(0.52 0.19 258);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.008 255);
-  --secondary-foreground: oklch(0.22 0.02 260);
-  --muted: oklch(0.96 0.006 255);
-  --muted-foreground: oklch(0.49 0.02 258);
-  --accent: oklch(0.95 0.015 255);
-  --accent-foreground: oklch(0.22 0.02 260);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.91 0.008 255);
-  --input: oklch(0.9 0.01 255);
-  --ring: oklch(0.56 0.18 258);
-  --chart-1: oklch(0.62 0.19 258);
-  --chart-2: oklch(0.64 0.17 160);
-  --chart-3: oklch(0.66 0.18 300);
-  --chart-4: oklch(0.74 0.16 70);
-  --chart-5: oklch(0.6 0.2 25);
-  --radius: 0.7rem;
-  --sidebar: oklch(0.978 0.005 255);
-  --sidebar-foreground: oklch(0.18 0.015 260);
-  --sidebar-primary: oklch(0.52 0.19 258);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.94 0.015 255);
-  --sidebar-accent-foreground: oklch(0.18 0.02 260);
-  --sidebar-border: oklch(0.91 0.008 255);
-  --sidebar-ring: oklch(0.56 0.18 258);
+  /* Cream, Black & Burnt Orange (Light) */
+  --background: oklch(0.955 0.018 82);      /* Warm cream (#f4ede1) */
+  --foreground: oklch(0.14 0.008 55);       /* Deep ink black (#141210) */
+  --card: oklch(0.985 0.01 84);             /* Soft ivory cream (#fbf8f2) */
+  --card-foreground: oklch(0.14 0.008 55);
+  --popover: oklch(0.988 0.009 84);
+  --popover-foreground: oklch(0.14 0.008 55);
+  --primary: oklch(0.56 0.175 40);          /* Burnt orange (#c4511a) */
+  --primary-foreground: oklch(0.98 0.01 84);
+  --brand-gold: oklch(0.71 0.13 62);        /* Warm ochre accent */
+  --brand-indigo: oklch(0.32 0.04 250);     /* Deep slate ink */
+  --brand-matcha: oklch(0.49 0.095 142);    /* Muted olive-matcha */
+  --secondary: oklch(0.91 0.02 80);
+  --secondary-foreground: oklch(0.16 0.01 55);
+  --muted: oklch(0.918 0.018 80);
+  --muted-foreground: oklch(0.42 0.018 62);
+  --accent: oklch(0.895 0.024 72);
+  --accent-foreground: oklch(0.14 0.008 55);
+  --destructive: oklch(0.5 0.2 24);
+  --border: oklch(0.14 0.008 55 / 14%);     /* Crisp black hairline on cream */
+  --input: oklch(0.14 0.008 55 / 18%);
+  --ring: oklch(0.56 0.175 40);
+  --chart-1: oklch(0.56 0.175 40);          /* Burnt orange */
+  --chart-2: oklch(0.18 0.01 55);           /* Ink black */
+  --chart-3: oklch(0.71 0.13 62);           /* Warm ochre */
+  --chart-4: oklch(0.49 0.095 142);         /* Olive matcha */
+  --chart-5: oklch(0.52 0.025 65);          /* Warm charcoal */
+  --radius: 0.45rem;                        /* Crisp architectural corners */
+  --sidebar: oklch(0.932 0.02 80);
+  --sidebar-foreground: oklch(0.14 0.008 55);
+  --sidebar-primary: oklch(0.56 0.175 40);
+  --sidebar-primary-foreground: oklch(0.98 0.01 84);
+  --sidebar-accent: oklch(0.89 0.024 74);
+  --sidebar-accent-foreground: oklch(0.14 0.008 55);
+  --sidebar-border: oklch(0.14 0.008 55 / 12%);
+  --sidebar-ring: oklch(0.56 0.175 40);
 }
 
 .dark {
-  --background: oklch(0.13 0.012 260);
-  --foreground: oklch(0.97 0.004 255);
-  --card: oklch(0.175 0.014 260);
-  --card-foreground: oklch(0.97 0.004 255);
-  --popover: oklch(0.18 0.014 260);
-  --popover-foreground: oklch(0.97 0.004 255);
-  --primary: oklch(0.65 0.18 255);
-  --primary-foreground: oklch(0.13 0.015 260);
-  --secondary: oklch(0.24 0.015 260);
-  --secondary-foreground: oklch(0.96 0.004 255);
-  --muted: oklch(0.22 0.014 260);
-  --muted-foreground: oklch(0.68 0.016 258);
-  --accent: oklch(0.25 0.02 258);
-  --accent-foreground: oklch(0.97 0.004 255);
-  --destructive: oklch(0.68 0.19 22);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.62 0.18 255);
-  --chart-1: oklch(0.66 0.19 258);
-  --chart-2: oklch(0.68 0.17 160);
-  --chart-3: oklch(0.68 0.18 300);
-  --chart-4: oklch(0.76 0.16 70);
-  --chart-5: oklch(0.66 0.2 25);
-  --sidebar: oklch(0.155 0.013 260);
-  --sidebar-foreground: oklch(0.95 0.004 255);
-  --sidebar-primary: oklch(0.65 0.18 255);
-  --sidebar-primary-foreground: oklch(0.13 0.015 260);
-  --sidebar-accent: oklch(0.23 0.018 258);
-  --sidebar-accent-foreground: oklch(0.97 0.004 255);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.62 0.18 255);
+  /* Black, Cream & Burnt Orange (Dark) */
+  --background: oklch(0.105 0.006 50);      /* Deep matte black (#0d0c0b) */
+  --foreground: oklch(0.945 0.018 82);      /* Warm cream ink (#f2ebde) */
+  --card: oklch(0.148 0.008 50);            /* Charcoal black panel (#181614) */
+  --card-foreground: oklch(0.945 0.018 82);
+  --popover: oklch(0.158 0.009 50);
+  --popover-foreground: oklch(0.945 0.018 82);
+  --primary: oklch(0.67 0.175 42);          /* Glowing burnt orange (#de6a28) */
+  --primary-foreground: oklch(0.11 0.008 45);
+  --brand-gold: oklch(0.77 0.13 64);        /* Toasted amber accent */
+  --brand-indigo: oklch(0.72 0.05 250);     /* Cool slate */
+  --brand-matcha: oklch(0.68 0.095 142);    /* Soft matcha */
+  --secondary: oklch(0.2 0.01 52);
+  --secondary-foreground: oklch(0.94 0.016 82);
+  --muted: oklch(0.19 0.009 50);
+  --muted-foreground: oklch(0.7 0.018 78);
+  --accent: oklch(0.22 0.014 48);
+  --accent-foreground: oklch(0.95 0.016 82);
+  --destructive: oklch(0.63 0.21 24);
+  --border: oklch(0.94 0.018 82 / 12%);     /* Subtle cream hairline on black */
+  --input: oklch(0.94 0.018 82 / 16%);
+  --ring: oklch(0.67 0.175 42);
+  --chart-1: oklch(0.67 0.175 42);          /* Burnt orange */
+  --chart-2: oklch(0.92 0.018 82);          /* Warm cream */
+  --chart-3: oklch(0.77 0.13 64);           /* Toasted amber */
+  --chart-4: oklch(0.68 0.095 142);         /* Soft matcha */
+  --chart-5: oklch(0.56 0.02 65);           /* Warm stone */
+  --sidebar: oklch(0.125 0.007 50);
+  --sidebar-foreground: oklch(0.94 0.016 82);
+  --sidebar-primary: oklch(0.67 0.175 42);
+  --sidebar-primary-foreground: oklch(0.11 0.008 45);
+  --sidebar-accent: oklch(0.2 0.014 48);
+  --sidebar-accent-foreground: oklch(0.95 0.016 82);
+  --sidebar-border: oklch(0.94 0.018 82 / 10%);
+  --sidebar-ring: oklch(0.67 0.175 42);
 }
 
 @layer base {
@@ -127,7 +138,24 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-foreground;
+    @apply relative bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-foreground;
+  }
+
+  /* Tactile washi paper / sumi lacquer grain overlay across the entire app */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='washi'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23washi)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 220px 220px;
+  }
+
+  .dark body::before {
+    opacity: 0.055;
   }
 
   button:not(:disabled),
@@ -152,5 +180,62 @@
 
   ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+  }
+}
+
+/* Signature Japanese portfolio background utilities */
+@layer utilities {
+  /* Shoji-screen hairline architectural grid */
+  .bg-shoji-grid {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in oklch, var(--foreground) 5.5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklch, var(--foreground) 5.5%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 56px 56px;
+  }
+
+  /* Traditional Seigaiha (blue ocean wave) subtle pattern */
+  .bg-seigaiha {
+    background-image:
+      radial-gradient(
+        circle at 50% 100%,
+        transparent 38%,
+        color-mix(in oklch, var(--foreground) 4.5%, transparent) 39%,
+        color-mix(in oklch, var(--foreground) 4.5%, transparent) 41%,
+        transparent 42%,
+        transparent 58%,
+        color-mix(in oklch, var(--foreground) 4%, transparent) 59%,
+        color-mix(in oklch, var(--foreground) 4%, transparent) 61%,
+        transparent 62%
+      ),
+      radial-gradient(
+        circle at 0% 100%,
+        transparent 38%,
+        color-mix(in oklch, var(--foreground) 4.5%, transparent) 39%,
+        color-mix(in oklch, var(--foreground) 4.5%, transparent) 41%,
+        transparent 42%
+      ),
+      radial-gradient(
+        circle at 100% 100%,
+        transparent 38%,
+        color-mix(in oklch, var(--foreground) 4.5%, transparent) 39%,
+        color-mix(in oklch, var(--foreground) 4.5%, transparent) 41%,
+        transparent 42%
+      );
+    background-size: 96px 48px;
+  }
+
+  /* Traditional Japanese hanko (red seal stamp) accent */
+  .hanko-stamp {
+    border: 1.5px solid color-mix(in oklch, var(--primary) 75%, transparent);
+    color: var(--primary);
+    background: color-mix(in oklch, var(--primary) 8%, transparent);
   }
 }

@@ -341,7 +341,7 @@ export function AiConfigCard({ initialConfig }: Props) {
                 href={activeProvider.docsUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline dark:text-blue-400"
+                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
               >
                 Get API key
                 <ExternalLink className="size-2.5" />

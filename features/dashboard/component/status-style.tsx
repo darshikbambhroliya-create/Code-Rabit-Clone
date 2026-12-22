@@ -8,7 +8,7 @@ export const statusBadgeClass = {
     "border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300",
   danger:
     "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300",
-  info: "border-blue-500/35 bg-blue-500/12 text-blue-700 dark:text-blue-300",
+  info: "border-indigo-500/35 bg-indigo-500/12 text-indigo-800 dark:text-indigo-300",
   neutral: "border-border bg-muted text-muted-foreground",
 } as const;
 

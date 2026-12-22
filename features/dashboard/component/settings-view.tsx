@@ -112,7 +112,7 @@ export function SettingsView({
       <Card className="border-border/70">
         <CardHeader>
           <div className="flex items-center gap-2">
-            <UserIcon className="size-4 text-blue-500" />
+            <UserIcon className="size-4 text-primary" />
             <CardTitle className="text-base">Profile</CardTitle>
           </div>
           <CardDescription>
@@ -193,7 +193,7 @@ export function SettingsView({
                   className={cn(
                     "flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-medium transition-all",
                     isActive
-                      ? "border-blue-500/60 bg-blue-500/10 text-blue-700 shadow-xs dark:text-blue-300"
+                      ? "border-primary/60 bg-primary/10 text-primary shadow-xs"
                       : "border-border/70 bg-muted/20 text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground"
                   )}
                 >
@@ -336,7 +336,7 @@ export function SettingsView({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <FolderGit2 className="size-3.5 text-blue-500" />
+                <FolderGit2 className="size-3.5 text-primary" />
                 Synced repos
               </div>
               <p className="mt-2 text-2xl font-semibold tabular-nums">

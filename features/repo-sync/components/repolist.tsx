@@ -394,7 +394,7 @@ export default function RepoList() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search repositories..."
-              className="h-9 border-border/70 bg-background pl-9 shadow-xs focus-visible:border-blue-500/50 focus-visible:ring-blue-500/20"
+              className="h-9 border-border/70 bg-background pl-9 shadow-xs focus-visible:border-primary/50 focus-visible:ring-primary/20"
             />
           </div>
 
@@ -496,9 +496,9 @@ export default function RepoList() {
             return (
               <Card
                 key={repo.id}
-                className="group relative flex flex-col justify-between overflow-hidden border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-500/40 hover:shadow-md hover:shadow-blue-500/5"
+                className="group relative flex flex-col justify-between overflow-hidden border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5"
               >
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-blue-500/0 via-blue-500/60 to-cyan-400/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-primary/0 via-primary/70 to-brand-gold/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
 
                 <CardHeader className="space-y-3 pb-3">
                   <div className="flex items-start justify-between gap-3">
@@ -508,7 +508,7 @@ export default function RepoList() {
                         target="_blank"
                         rel="noreferrer"
                         aria-label={`Open ${repo.fullName} on GitHub`}
-                        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-600 group-hover:border-blue-500/30 group-hover:bg-blue-500/10 group-hover:text-blue-600 dark:group-hover:text-blue-400"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary"
                       >
                         <GithubLogo className="size-4.5" />
                       </a>
@@ -519,7 +519,7 @@ export default function RepoList() {
                             href={repoUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex flex-wrap items-center gap-1 transition-colors hover:text-blue-600 hover:underline dark:hover:text-blue-400"
+                            className="inline-flex flex-wrap items-center gap-1 transition-colors hover:text-primary hover:underline"
                           >
                             <span>
                               {owner ? (
@@ -574,9 +574,9 @@ export default function RepoList() {
                       href={branchUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 transition-colors hover:text-blue-600 hover:underline dark:hover:text-blue-400"
+                      className="inline-flex items-center gap-1.5 transition-colors hover:text-primary hover:underline"
                     >
-                      <GitBranch className="size-3.5 text-blue-500/80" />
+                      <GitBranch className="size-3.5 text-primary/80" />
                       <span className="max-w-28 truncate font-medium text-foreground/80">
                         {repo.defaultBranch}
                       </span>
@@ -628,7 +628,7 @@ export default function RepoList() {
                             aria-label={`Open ${repo.fullName} on GitHub`}
                           />
                         }
-                        className="size-7 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400"
+                        className="size-7 text-muted-foreground hover:text-primary"
                       >
                         <ExternalLink className="size-3.5" />
                       </Button>
@@ -655,11 +655,11 @@ export default function RepoList() {
             size="sm"
             disabled={isFetchingNextPage}
             onClick={() => fetchNextPage()}
-            className="gap-2 border-border/70 hover:border-blue-500/40 hover:bg-blue-500/5"
+            className="gap-2 border-border/70 hover:border-primary/40 hover:bg-primary/5"
           >
             {isFetchingNextPage ? (
               <>
-                <Loader2 className="size-4 animate-spin text-blue-500" />
+                <Loader2 className="size-4 animate-spin text-primary" />
                 Loading repositories...
               </>
             ) : (
