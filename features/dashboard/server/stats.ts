@@ -51,20 +51,57 @@ const EMPTY_STATS: DashboardStats = {
   recentSyncs: [],
 };
 
+const GITHUB_TIMEOUT_MS = 3000;
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("GitHub request timed out")), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function getTotalGithubRepos(
   installationId: number
 ): Promise<number | null> {
   try {
     const app = getGithubApp();
-    const octokit = await app.getInstallationOctokit(installationId);
-    const { data } = await octokit.request("GET /installation/repositories", {
-      per_page: 1,
-      page: 1,
-    });
-    return data.total_count;
-  } catch {
+    const result = await withTimeout(
+      (async () => {
+        const octokit = await app.getInstallationOctokit(installationId);
+        const { data } = await octokit.request("GET /installation/repositories", {
+          per_page: 1,
+          page: 1,
+        });
+        return data.total_count;
+      })(),
+      GITHUB_TIMEOUT_MS
+    );
+    return result;
+  } catch (error) {
+    console.warn("Could not load total GitHub repos:", error);
     return null;
   }
+}
+
+export async function getSettingsUsage(installationId: number | null) {
+  if (!installationId) {
+    return { syncedRepos: 0, totalPrs: 0, reviewedPrs: 0 };
+  }
+
+  const [syncedRepos, totalPrs, reviewedPrs] = await Promise.all([
+    prisma.repoSync.count({ where: { installationId, status: "synced" } }),
+    prisma.pull_request.count({ where: { installationId } }),
+    prisma.pull_request.count({ where: { installationId, Status: "reviewed" } }),
+  ]);
+
+  return { syncedRepos, totalPrs, reviewedPrs };
 }
 
 export async function getDashboardStats(
@@ -79,9 +116,6 @@ export async function getDashboardStats(
     syncedRepos,
     syncingRepos,
     failedRepos,
-    chunkAgg,
-    totalPrs,
-    reviewedPrs,
     activePrs,
     failedPrs,
     recentPrRows,
@@ -96,16 +130,6 @@ export async function getDashboardStats(
     }),
     prisma.repoSync.count({
       where: { installationId, status: "failed" },
-    }),
-    prisma.repoSync.aggregate({
-      where: { installationId },
-      _sum: { chunkCount: true },
-    }),
-    prisma.pull_request.count({
-      where: { installationId },
-    }),
-    prisma.pull_request.count({
-      where: { installationId, Status: "reviewed" },
     }),
     prisma.pull_request.count({
       where: { installationId, Status: { in: ["pending", "processing"] } },
@@ -150,9 +174,9 @@ export async function getDashboardStats(
     syncedRepos,
     syncingRepos,
     failedRepos,
-    totalChunks: chunkAgg._sum.chunkCount ?? 0,
-    totalPrs,
-    reviewedPrs,
+    totalChunks: 0,
+    totalPrs: 0,
+    reviewedPrs: 0,
     activePrs,
     failedPrs,
     recentPrs: recentPrRows.map((row) => ({

@@ -7,6 +7,12 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60, // Cache signed session cookie for 5 min to avoid hitting DB on every navigation
+    },
+  },
   socialProviders: {
     github: {
       clientId: (process.env.GITHUB_KEY as string) ?? "Hello",

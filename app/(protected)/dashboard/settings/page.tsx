@@ -3,7 +3,7 @@ import { getUserAiConfig } from "@/features/ai/resolve-model";
 import { requireAuth } from "@/features/auth/actions";
 import { DashboardHeader } from "@/features/dashboard/component/dashboardHeader";
 import { SettingsView } from "@/features/dashboard/component/settings-view";
-import { getDashboardStats } from "@/features/dashboard/server/stats";
+import { getSettingsUsage } from "@/features/dashboard/server/stats";
 import {
   getInstallationStatus,
   getUserInstallationId,
@@ -26,7 +26,7 @@ async function SettingsContent() {
     }),
   ]);
 
-  const stats = await getDashboardStats(installationId);
+  const usage = await getSettingsUsage(installationId);
 
   return (
     <div className="pt-6">
@@ -41,11 +41,7 @@ async function SettingsContent() {
         installation={installation}
         installUrl={getGithubInstallationUrl(userId)}
         aiConfig={aiConfig}
-        usage={{
-          syncedRepos: stats.syncedRepos,
-          totalPrs: stats.totalPrs,
-          reviewedPrs: stats.reviewedPrs,
-        }}
+        usage={usage}
       />
     </div>
   );

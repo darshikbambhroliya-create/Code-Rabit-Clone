@@ -22,6 +22,7 @@ export type PullRequestHistoryItem = {
 };
 
 const MAX_GITHUB_LOOKUPS = 30;
+const GITHUB_LOOKUP_TIMEOUT_MS = 3000;
 
 async function fetchGithubPrStates(
   installationId: number,
@@ -40,38 +41,52 @@ async function fetchGithubPrStates(
     return result;
   }
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
   try {
-    const app = getGithubApp();
-    const octokit = await app.getInstallationOctokit(installationId);
+    const fetchAll = (async () => {
+      const app = getGithubApp();
+      const octokit = await app.getInstallationOctokit(installationId);
 
-    const targets = rows.slice(0, MAX_GITHUB_LOOKUPS);
+      const targets = rows.slice(0, MAX_GITHUB_LOOKUPS);
 
-    const settled = await Promise.allSettled(
-      targets.map(async (row) => {
-        const [owner, repo] = row.repoFullName.split("/");
-        if (!owner || !repo) {
-          return null;
-        }
+      return Promise.allSettled(
+        targets.map(async (row) => {
+          const [owner, repo] = row.repoFullName.split("/");
+          if (!owner || !repo) {
+            return null;
+          }
 
-        const { data } = await octokit.request(
-          "GET /repos/{owner}/{repo}/pulls/{pull_number}",
-          { owner, repo, pull_number: row.prNumber }
+          const { data } = await octokit.request(
+            "GET /repos/{owner}/{repo}/pulls/{pull_number}",
+            { owner, repo, pull_number: row.prNumber }
+          );
+
+          const prState: PullRequestState = data.merged
+            ? "merged"
+            : data.state === "closed"
+              ? "closed"
+              : "open";
+
+          return {
+            id: row.id,
+            prState,
+            mergedByLogin: data.merged_by?.login ?? null,
+            mergedAt: data.merged_at ?? null,
+          };
+        })
+      );
+    })();
+
+    const settled = await Promise.race([
+      fetchAll,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("GitHub PR status lookup timed out")),
+          GITHUB_LOOKUP_TIMEOUT_MS
         );
-
-        const prState: PullRequestState = data.merged
-          ? "merged"
-          : data.state === "closed"
-            ? "closed"
-            : "open";
-
-        return {
-          id: row.id,
-          prState,
-          mergedByLogin: data.merged_by?.login ?? null,
-          mergedAt: data.merged_at ?? null,
-        };
-      })
-    );
+      }),
+    ]);
 
     for (const item of settled) {
       if (item.status === "fulfilled" && item.value) {
@@ -84,6 +99,8 @@ async function fetchGithubPrStates(
     }
   } catch (error) {
     console.error("Failed to fetch live GitHub PR merge statuses:", error);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   return result;

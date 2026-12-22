@@ -18,7 +18,8 @@ export function getGithubApp() {
 }
 
 export function getGithubInstallationUrl(userId: string) {
-  const url = new URL(`https://github.com/apps/code-rabit/installations/new`);
+  const appSlug = process.env.GITHUB_APP_NAME?.trim() || "code-rabit";
+  const url = new URL(`https://github.com/apps/${appSlug}/installations/new`);
   url.searchParams.set("state", userId);
   return url.toString();
 }
