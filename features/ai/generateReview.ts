@@ -62,20 +62,21 @@ const DEPTH_RULES: Record<ThinkingPower, string> = {
 };
 
 export async function generateReviewFunction(input: reviewInput) {
-
+  // Step 1: Pick which AI model and API key to use (user's BYOK key or platform default)
   const resolved = await resolveAiModel(input.userId);
 
-
+  // Step 2: Get the list of unique changed files
   const changedFiles = Array.from(new Set(input.chunks.map((c) => c.filePath)));
 
-
+  // Step 3: Format the actual PR diff chunks as markdown code blocks
   const diffText = input.chunks
     .map((chunk) => `File: ${chunk.filePath}\n\`\`\`diff\n${chunk.text}\n\`\`\``)
     .join("\n\n---\n\n");
 
- 
+  // Step 4: Combine system prompt with the selected thinking power rule
   const systemPrompt = `${SYSTEM_PROMPT}\n\n${DEPTH_RULES[resolved.thinkingPower]}`;
 
+  // Step 5: Build the user prompt step by step (only include optional sections if present)
   const promptParts = [
     `Repository: ${input.repoFullName}`,
     `PR Title: ${input.title}`,
@@ -102,12 +103,13 @@ export async function generateReviewFunction(input: reviewInput) {
   promptParts.push(`## PR diff\n${diffText}`);
   promptParts.push("Review the PR diff above using the exact output format.");
 
-
+  // Step 6: Call the AI model and return the generated markdown review
   try {
     const result = await generateText({
       model: resolved.model,
       system: systemPrompt,
       prompt: promptParts.join("\n\n"),
+      // Only OpenAI reasoning models (o1/o3/o4) accept reasoningEffort
       ...(resolved.reasoningEffort
         ? {
             providerOptions: {
@@ -119,6 +121,7 @@ export async function generateReviewFunction(input: reviewInput) {
 
     return result.text;
   } catch (error) {
+    // Show a helpful message if the user's own API key failed
     if (resolved.isByok) {
       const message =
         error instanceof Error ? error.message : "Unknown provider error";
