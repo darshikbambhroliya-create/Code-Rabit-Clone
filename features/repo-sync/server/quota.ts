@@ -1,69 +1,31 @@
-import { startOfMonth } from "date-fns";
 import { prisma } from "@/utils/db";
 
 export const FREE_MAX_REPOS = 2;
-export const FREE_MAX_CHUNKS = 600;
-export const FREE_MONTHLY_REVIEWS = 5;
 export const RESYNC_COOLDOWN_MINUTES = 15;
 
 export type VectorQuotaSummary = {
   syncedRepos: number;
   maxRepos: number;
-  chunksUsed: number;
-  maxChunks: number;
-  reviewsThisMonth: number;
-  maxReviews: number;
 };
 
 export type RepoSyncQuotaResult =
-  | { allowed: true; remainingChunks: number; isResync: boolean }
+  | { allowed: true; isResync: boolean }
   | {
       allowed: false;
-      code: "cooldown" | "repo_limit" | "chunk_limit";
+      code: "cooldown" | "repo_limit";
       reason: string;
     };
-
-export async function getChunksUsedByOtherRepos(
-  installationId: number,
-  excludeRepoFullName?: string
-): Promise<number> {
-  const agg = await prisma.repoSync.aggregate({
-    where: {
-      installationId,
-      ...(excludeRepoFullName
-        ? { repoFullName: { not: excludeRepoFullName } }
-        : {}),
-    },
-    _sum: { chunkCount: true },
-  });
-
-  return agg._sum.chunkCount ?? 0;
-}
 
 export async function getVectorQuotaSummary(
   installationId: number
 ): Promise<VectorQuotaSummary> {
-  const [syncedRepos, chunksUsed, reviewsThisMonth] = await Promise.all([
-    prisma.repoSync.count({
-      where: { installationId, status: "synced" },
-    }),
-    getChunksUsedByOtherRepos(installationId),
-    prisma.pull_request.count({
-      where: {
-        installationId,
-        Status: "reviewed",
-        reviewAt: { gte: startOfMonth(new Date()) },
-      },
-    }),
-  ]);
+  const syncedRepos = await prisma.repoSync.count({
+    where: { installationId, status: "synced" },
+  });
 
   return {
     syncedRepos,
     maxRepos: FREE_MAX_REPOS,
-    chunksUsed,
-    maxChunks: FREE_MAX_CHUNKS,
-    reviewsThisMonth,
-    maxReviews: FREE_MONTHLY_REVIEWS,
   };
 }
 
@@ -71,7 +33,7 @@ export async function checkRepoSyncQuota(
   installationId: number,
   repoFullName: string
 ): Promise<RepoSyncQuotaResult> {
-  const [existing, syncedRepos, otherReposChunks] = await Promise.all([
+  const [existing, syncedRepos] = await Promise.all([
     prisma.repoSync.findUnique({
       where: { repoFullName },
       select: { installationId: true, status: true, syncedAt: true },
@@ -79,7 +41,6 @@ export async function checkRepoSyncQuota(
     prisma.repoSync.count({
       where: { installationId, status: "synced" },
     }),
-    getChunksUsedByOtherRepos(installationId, repoFullName),
   ]);
 
   const isOwnedExisting = existing && existing.installationId === installationId;
@@ -108,40 +69,8 @@ export async function checkRepoSyncQuota(
     };
   }
 
-  // Re-sync overwrites this repo's namespace, so exclude its old chunkCount
-  const remainingChunks = FREE_MAX_CHUNKS - otherReposChunks;
-  if (remainingChunks <= 0) {
-    return {
-      allowed: false,
-      code: "chunk_limit",
-      reason: "Storage is full. Remove a synced repo to free up space.",
-    };
-  }
-
   return {
     allowed: true,
-    remainingChunks,
     isResync,
   };
-}
-
-export async function checkReviewQuota(
-  installationId: number
-): Promise<{ allowed: true } | { allowed: false; reason: string }> {
-  const used = await prisma.pull_request.count({
-    where: {
-      installationId,
-      Status: "reviewed",
-      reviewAt: { gte: startOfMonth(new Date()) },
-    },
-  });
-
-  if (used >= FREE_MONTHLY_REVIEWS) {
-    return {
-      allowed: false,
-      reason: `Skipped: Free plan limit of ${FREE_MONTHLY_REVIEWS} AI PR reviews this month reached.`,
-    };
-  }
-
-  return { allowed: true };
 }

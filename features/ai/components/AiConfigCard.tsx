@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   Brain,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
@@ -40,6 +41,7 @@ import {
 import {
   AI_PROVIDERS,
   THINKING_POWER_OPTIONS,
+  isAiProviderId,
   type AiProviderId,
   type PublicUserAiConfig,
   type ThinkingPower,
@@ -53,7 +55,9 @@ export function AiConfigCard({ initialConfig }: Props) {
   const [savedConfig, setSavedConfig] = useState<PublicUserAiConfig | null>(
     initialConfig
   );
-  const provider: AiProviderId = "rapidrouter";
+  const [provider, setProvider] = useState<AiProviderId>(
+    initialConfig?.provider ?? "rapidrouter"
+  );
   const [model, setModel] = useState<string>(
     initialConfig?.model ?? AI_PROVIDERS.rapidrouter.models[0].id
   );
@@ -73,6 +77,12 @@ export function AiConfigCard({ initialConfig }: Props) {
     THINKING_POWER_OPTIONS[1];
   const presetModels = activeProvider.models;
   const isPresetModel = presetModels.some((item) => item.id === model);
+
+  function handleProviderChange(nextProvider: AiProviderId) {
+    setProvider(nextProvider);
+    setModel(AI_PROVIDERS[nextProvider].models[0].id);
+    setLastTestOk(false);
+  }
 
   async function handleTest() {
     setIsTesting(true);
@@ -129,7 +139,7 @@ export function AiConfigCard({ initialConfig }: Props) {
       toast.add({
         type: "success",
         title: "AI key saved (encrypted)",
-        description: `PR reviews will now use ${activeProvider.label} (${result.config.model}) with unlimited monthly reviews.`,
+        description: `PR reviews will now use ${activeProvider.label} (${result.config.model}).`,
       });
     } finally {
       setIsSaving(false);
@@ -152,12 +162,13 @@ export function AiConfigCard({ initialConfig }: Props) {
       setSavedConfig(null);
       setApiKey("");
       setLastTestOk(false);
+      setProvider("rapidrouter");
       setModel(AI_PROVIDERS.rapidrouter.models[0].id);
       setThinkingPower("medium");
       toast.add({
         type: "info",
         title: "Removed custom API key",
-        description: "Switched back to the default platform model.",
+        description: "Add a key again before syncing new repositories.",
       });
     } finally {
       setIsRemoving(false);
@@ -186,28 +197,49 @@ export function AiConfigCard({ initialConfig }: Props) {
               </CardTitle>
             </div>
             <CardDescription className="mt-1">
-              Use your own RapidRouter API key (
-              <code className="rounded bg-muted px-1 font-mono text-[11px]">
-                rapidrouter.ai/api/v1
-              </code>
-              ) to pick any model and get{" "}
-              <strong>unlimited PR reviews</strong>. Keys are encrypted with
-              AES-256-GCM.
+              Add your API key from RapidRouter, Claude, Gemini, or OpenAI to
+              sync repos and run AI pull request reviews. Keys are encrypted
+              with AES-256-GCM.
             </CardDescription>
           </div>
 
-          <span className={statusBadge(savedConfig ? "success" : "neutral")}>
-            {savedConfig ? "BYOK active · Unlimited reviews" : "Platform default"}
+          <span className={statusBadge(savedConfig ? "success" : "warning")}>
+            {savedConfig ? "BYOK active" : "Key required to sync"}
           </span>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-5">
-        {/* Model Selection */}
+        {/* Provider & Preset Model */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground">
-              RapidRouter Model
+              AI Provider
+            </label>
+            <Select
+              value={provider}
+              onValueChange={(value) => {
+                if (isAiProviderId(value)) {
+                  handleProviderChange(value);
+                }
+              }}
+            >
+              <SelectTrigger className="h-9 w-full bg-background">
+                <SelectValue placeholder="Select provider" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(AI_PROVIDERS).map(([id, meta]) => (
+                  <SelectItem key={id} value={id}>
+                    {meta.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">
+              Model ({activeProvider.label})
             </label>
             <Select
               value={isPresetModel ? model : "__custom__"}
@@ -240,21 +272,22 @@ export function AiConfigCard({ initialConfig }: Props) {
               </SelectContent>
             </Select>
           </div>
+        </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">
-              Or paste any RapidRouter model ID
-            </label>
-            <Input
-              value={model}
-              onChange={(event) => {
-                setModel(event.target.value);
-                setLastTestOk(false);
-              }}
-              placeholder="e.g. deepseek/deepseek-chat"
-              className="h-9 font-mono text-xs"
-            />
-          </div>
+        {/* Custom model ID override */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">
+            Or paste any exact {activeProvider.label} model ID
+          </label>
+          <Input
+            value={model}
+            onChange={(event) => {
+              setModel(event.target.value);
+              setLastTestOk(false);
+            }}
+            placeholder={presetModels[0]?.id}
+            className="h-9 font-mono text-xs"
+          />
         </div>
 
         {/* Thinking Power */}
@@ -297,12 +330,23 @@ export function AiConfigCard({ initialConfig }: Props) {
               <KeyRound className="size-3.5 text-muted-foreground" />
               {activeProvider.label} API Key
             </label>
-            {savedConfig ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="size-3" />
-                Saved: {savedConfig.apiKeyHint}
-              </span>
-            ) : null}
+            <div className="flex items-center gap-3">
+              {savedConfig ? (
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="size-3" />
+                  Saved: {savedConfig.apiKeyHint}
+                </span>
+              ) : null}
+              <a
+                href={activeProvider.docsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Get API key
+                <ExternalLink className="size-2.5" />
+              </a>
+            </div>
           </div>
 
           <div className="relative">

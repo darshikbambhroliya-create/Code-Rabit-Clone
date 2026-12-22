@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, RefreshCw, Trash2, X } from "lucide-react";
+import { KeyRound, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,20 +26,19 @@ type SyncButtonProps = {
   repoFullName: string;
   branch: string;
   status?: RepoSyncStatus | null;
-  chunkCount?: number;
 };
 
 export function SyncButton({
   repoFullName,
   branch,
   status,
-  chunkCount = 0,
 }: SyncButtonProps) {
   const queryClient = useQueryClient();
   const [isStarting, setIsStarting] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isUnsyncing, setIsUnsyncing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [byokModalOpen, setByokModalOpen] = useState(false);
   const prevStatusRef = useRef<RepoSyncStatus | null | undefined>(status);
   const cancelledRef = useRef(false);
 
@@ -84,23 +84,24 @@ export function SyncButton({
     try {
       const result = await SyncRepoCodeBase(repoFullName, branch);
       if (!result.ok) {
+        if (result.code === "byok_required") {
+          setByokModalOpen(true);
+          return;
+        }
+
         const isWarning =
-          result.code === "repo_limit" ||
-          result.code === "chunk_limit" ||
-          result.code === "cooldown";
+          result.code === "repo_limit" || result.code === "cooldown";
 
         toast.add({
           type: isWarning ? "warning" : "error",
           title:
             result.code === "repo_limit"
               ? "No repo slots left"
-              : result.code === "chunk_limit"
-                ? "Storage full"
-                : result.code === "cooldown"
-                  ? "Please wait"
-                  : result.code === "already_running"
-                    ? "Already syncing"
-                    : "Could not start sync",
+              : result.code === "cooldown"
+                ? "Please wait"
+                : result.code === "already_running"
+                  ? "Already syncing"
+                  : "Could not start sync",
           description: result.error,
         });
         return;
@@ -159,8 +160,8 @@ export function SyncButton({
       setConfirmOpen(false);
       toast.add({
         type: "success",
-        title: "Space freed",
-        description: `Removed ${repoFullName} (${result.freedChunks.toLocaleString()} space freed).`,
+        title: "Repository removed",
+        description: `Removed ${repoFullName} and freed 1 repo slot.`,
       });
       await queryClient.invalidateQueries({ queryKey: githubRepoKeys.all });
     } catch (error) {
@@ -204,7 +205,7 @@ export function SyncButton({
             disabled={isStarting || isUnsyncing}
             onClick={() => setConfirmOpen(true)}
             aria-label={`Unsync ${repoFullName}`}
-            title="Remove synced repo and free space"
+            title="Remove synced repo"
             className="size-7 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
           >
             <Trash2 className="size-3.5" />
@@ -232,10 +233,8 @@ export function SyncButton({
           <DialogHeader>
             <DialogTitle>Remove {repoFullName}?</DialogTitle>
             <DialogDescription>
-              This clears its saved code and frees{" "}
-              <strong>1 repo slot</strong> and{" "}
-              <strong>{chunkCount.toLocaleString()} space</strong> so you can
-              sync another repository.
+              This clears its saved code and frees <strong>1 repo slot</strong>{" "}
+              so you can sync another repository.
             </DialogDescription>
           </DialogHeader>
 
@@ -260,7 +259,43 @@ export function SyncButton({
               ) : (
                 <Trash2 className="size-3.5" />
               )}
-              {isUnsyncing ? "Removing..." : "Unsync & free space"}
+              {isUnsyncing ? "Removing..." : "Remove repo"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={byokModalOpen} onOpenChange={setByokModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mb-2 flex size-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+              <KeyRound className="size-5" />
+            </div>
+            <DialogTitle>Add your AI API key first</DialogTitle>
+            <DialogDescription>
+              To sync <strong>{repoFullName}</strong> and get AI pull request
+              reviews, add your own API key (RapidRouter, Claude, Gemini, or
+              OpenAI) in Settings.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setByokModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/dashboard/settings" />}
+              onClick={() => setByokModalOpen(false)}
+              className="gap-1.5"
+            >
+              <KeyRound className="size-3.5" />
+              Go to Settings
             </Button>
           </DialogFooter>
         </DialogContent>

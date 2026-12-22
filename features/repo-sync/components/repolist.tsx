@@ -3,11 +3,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
-  Database,
   ExternalLink,
   FolderGit2,
   GitBranch,
-  GitPullRequest,
   Globe,
   Loader2,
   Lock,
@@ -319,7 +317,7 @@ export default function RepoList() {
     <div className="space-y-6">
       {/* Usage Summary Bar */}
       {quota ? (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="max-w-sm">
           {[
             {
               label: "Repos",
@@ -332,30 +330,6 @@ export default function RepoList() {
               icon: FolderGit2,
               bar: "bg-emerald-500",
               iconColor: "text-emerald-500",
-            },
-            {
-              label: "Space",
-              used: quota.chunksUsed,
-              max: quota.maxChunks,
-              remainingText:
-                quota.chunksUsed >= quota.maxChunks
-                  ? "Full — remove a repo"
-                  : `${(quota.maxChunks - quota.chunksUsed).toLocaleString()} left`,
-              icon: Database,
-              bar: "bg-blue-500",
-              iconColor: "text-blue-500",
-            },
-            {
-              label: "Reviews",
-              used: quota.reviewsThisMonth,
-              max: quota.maxReviews,
-              remainingText:
-                quota.reviewsThisMonth >= quota.maxReviews
-                  ? "Limit reached this month"
-                  : `${quota.maxReviews - quota.reviewsThisMonth} left this month`,
-              icon: GitPullRequest,
-              bar: "bg-purple-500",
-              iconColor: "text-purple-500",
             },
           ].map((item) => {
             const pct =
@@ -631,41 +605,6 @@ export default function RepoList() {
                         <span className="truncate">{repo.language}</span>
                       </span>
                     ) : null}
-
-                    {repo.syncStatus === "synced" && repo.chunkCount ? (
-                      <div className="w-full space-y-1 pt-1">
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-                          <span className="inline-flex items-center gap-1 font-medium text-blue-700 dark:text-blue-300">
-                            <Database className="size-3" />
-                            Uses {repo.chunkCount.toLocaleString()}
-                          </span>
-                          {quota ? (
-                            <span>
-                              {Math.max(
-                                0,
-                                quota.maxChunks - quota.chunksUsed
-                              ).toLocaleString()}{" "}
-                              left overall
-                            </span>
-                          ) : null}
-                        </div>
-                        {quota && quota.maxChunks > 0 ? (
-                          <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-blue-500/80 transition-all"
-                              style={{
-                                width: `${Math.min(
-                                  100,
-                                  Math.round(
-                                    (repo.chunkCount / quota.maxChunks) * 100
-                                  )
-                                )}%`,
-                              }}
-                            />
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
@@ -698,7 +637,6 @@ export default function RepoList() {
                         repoFullName={repo.fullName}
                         branch={repo.defaultBranch}
                         status={repo.syncStatus}
-                        chunkCount={repo.chunkCount}
                       />
                     </div>
                   </div>

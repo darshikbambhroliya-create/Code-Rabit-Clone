@@ -1,4 +1,4 @@
-export type AiProviderId = "rapidrouter";
+export type AiProviderId = "rapidrouter" | "anthropic" | "google" | "openai";
 
 export type ThinkingPower = "low" | "medium" | "high" | "max";
 
@@ -12,6 +12,7 @@ export type AiProviderMeta = {
   label: string;
   baseURL: string;
   keyPlaceholder: string;
+  docsUrl: string;
   models: AiModelOption[];
 };
 
@@ -20,6 +21,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProviderMeta> = {
     label: "RapidRouter",
     baseURL: "https://rapidrouter.ai/api/v1",
     keyPlaceholder: "rr-...",
+    docsUrl: "https://rapidrouter.ai",
     models: [
       {
         id: "google/gemma-4-31b-it:free",
@@ -34,7 +36,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProviderMeta> = {
       {
         id: "google/gemini-2.5-flash",
         label: "google/gemini-2.5-flash",
-        tag: "Fast",
+        tag: "Fast & Cheap",
       },
       {
         id: "openai/gpt-4.1-mini",
@@ -42,9 +44,103 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProviderMeta> = {
         tag: "Balanced",
       },
       {
+        id: "openai/o4-mini",
+        label: "openai/o4-mini",
+        tag: "Reasoning",
+      },
+      {
+        id: "anthropic/claude-3.5-haiku",
+        label: "anthropic/claude-3.5-haiku",
+        tag: "Budget Claude",
+      },
+      {
         id: "anthropic/claude-sonnet-4",
         label: "anthropic/claude-sonnet-4",
-        tag: "Pro Quality",
+        tag: "Best Review",
+      },
+      {
+        id: "qwen/qwen-2.5-coder-32b-instruct",
+        label: "qwen/qwen-2.5-coder-32b-instruct",
+        tag: "Code Specialist",
+      },
+    ],
+  },
+  anthropic: {
+    label: "Claude (Anthropic)",
+    baseURL: "https://api.anthropic.com/v1",
+    keyPlaceholder: "sk-ant-...",
+    docsUrl: "https://console.anthropic.com",
+    models: [
+      {
+        id: "claude-3-5-haiku-20241022",
+        label: "Claude 3.5 Haiku",
+        tag: "Best Value",
+      },
+      {
+        id: "claude-sonnet-4-20250514",
+        label: "Claude Sonnet 4",
+        tag: "Best Review",
+      },
+      {
+        id: "claude-opus-4-20250514",
+        label: "Claude Opus 4",
+        tag: "Deepest",
+      },
+    ],
+  },
+  google: {
+    label: "Gemini (Google)",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    keyPlaceholder: "AIza...",
+    docsUrl: "https://aistudio.google.com/apikey",
+    models: [
+      {
+        id: "gemini-2.5-flash",
+        label: "Gemini 2.5 Flash",
+        tag: "Best Value",
+      },
+      {
+        id: "gemini-2.5-flash-lite",
+        label: "Gemini 2.5 Flash-Lite",
+        tag: "Cheapest",
+      },
+      {
+        id: "gemini-2.5-pro",
+        label: "Gemini 2.5 Pro",
+        tag: "Deep Review",
+      },
+    ],
+  },
+  openai: {
+    label: "OpenAI",
+    baseURL: "https://api.openai.com/v1",
+    keyPlaceholder: "sk-proj-...",
+    docsUrl: "https://platform.openai.com/api-keys",
+    models: [
+      {
+        id: "gpt-4.1-mini",
+        label: "GPT-4.1 Mini",
+        tag: "Best Value",
+      },
+      {
+        id: "gpt-4.1-nano",
+        label: "GPT-4.1 Nano",
+        tag: "Cheapest",
+      },
+      {
+        id: "gpt-4.1",
+        label: "GPT-4.1",
+        tag: "Flagship",
+      },
+      {
+        id: "o4-mini",
+        label: "o4-mini",
+        tag: "Reasoning",
+      },
+      {
+        id: "o3-mini",
+        label: "o3-mini",
+        tag: "Fast Reasoning",
       },
     ],
   },
@@ -71,7 +167,12 @@ export type PublicUserAiConfig = {
 };
 
 export function isAiProviderId(value: unknown): value is AiProviderId {
-  return value === "rapidrouter";
+  return (
+    value === "rapidrouter" ||
+    value === "anthropic" ||
+    value === "google" ||
+    value === "openai"
+  );
 }
 
 export function isThinkingPower(value: unknown): value is ThinkingPower {

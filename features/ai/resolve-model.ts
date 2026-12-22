@@ -42,8 +42,8 @@ function mapReasoningEffort(
   return thinkingPower;
 }
 
-function resolveBaseUrl() {
-  return AI_PROVIDERS.rapidrouter.baseURL;
+function resolveBaseUrl(provider: AiProviderId) {
+  return AI_PROVIDERS[provider].baseURL;
 }
 
 export async function getUserAiConfig(
@@ -119,7 +119,7 @@ export async function resolveAiModel(userId?: string): Promise<ResolvedAiModel> 
         ? record.thinkingPower
         : "medium";
       const apiKey = decryptApiKey(record.encryptedApiKey);
-      const baseURL = resolveBaseUrl();
+      const baseURL = resolveBaseUrl(provider);
       const client = createOpenAI({ apiKey, baseURL });
 
       return {
@@ -161,7 +161,7 @@ export async function testAiConnection(input: {
   apiKey: string;
   baseUrl?: string | null;
 }) {
-  const baseURL = resolveBaseUrl();
+  const baseURL = resolveBaseUrl(input.provider);
   const client = createOpenAI({ apiKey: input.apiKey.trim(), baseURL });
 
   const { text } = await generateText({

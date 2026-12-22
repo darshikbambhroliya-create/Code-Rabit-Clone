@@ -327,7 +327,7 @@ export function SettingsView({
             </div>
 
             <span className={statusBadge(aiConfig ? "success" : "neutral")}>
-              {aiConfig ? "Unlimited reviews (BYOK)" : "Free plan"}
+              {aiConfig ? "BYOK active" : "Platform default"}
             </span>
           </div>
         </CardHeader>

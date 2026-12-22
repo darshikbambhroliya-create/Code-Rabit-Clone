@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { hasUserByokKey } from "@/features/ai/resolve-model";
 import { getServerSession } from "@/features/auth/actions";
 import { SIGN_IN_PATH } from "@/features/auth/utils";
 import { checkRepoSyncQuota } from "../server/quota";
@@ -12,7 +13,12 @@ export type SyncRepoActionResult =
   | { ok: true }
   | {
       ok: false;
-      code: "cooldown" | "repo_limit" | "chunk_limit" | "already_running" | "unknown";
+      code:
+        | "byok_required"
+        | "cooldown"
+        | "repo_limit"
+        | "already_running"
+        | "unknown";
       error: string;
     };
 
@@ -28,6 +34,16 @@ export async function SyncRepoCodeBase(
   const installationId = await getUserInstallationId(session.user.id);
   if (!installationId) {
     redirect("/dashboard/GithubApp");
+  }
+
+  const hasKey = await hasUserByokKey(session.user.id).catch(() => false);
+  if (!hasKey) {
+    return {
+      ok: false,
+      code: "byok_required",
+      error:
+        "Add your own AI API key (Claude, Gemini, OpenAI, or RapidRouter) in Settings before syncing a repository.",
+    };
   }
 
   const quota = await checkRepoSyncQuota(installationId, repoFullName);
