@@ -7,6 +7,9 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  trustedOrigins:[
+   "https://mergestamp.vercel.app",
+  ],
   session: {
     cookieCache: {
       enabled: true,
