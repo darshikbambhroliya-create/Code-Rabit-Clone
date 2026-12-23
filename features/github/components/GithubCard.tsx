@@ -35,10 +35,9 @@ import {
 import type { GithubInstallationStatus } from "@/features/dashboard/lib/type";
 import { cn } from "@/lib/utils";
 import { disconnectGithubApp } from "../server";
-import { getGithubInstallationUrl } from "../utils/github-app";
 
 type Props = {
-  userId: string;
+  installUrl: string;
   installation: GithubInstallationStatus;
 };
 
@@ -61,11 +60,9 @@ const permissions = [
   },
 ];
 
-export function GithubConnectCard({ userId, installation }: Props) {
+export function GithubConnectCard({ installUrl, installation }: Props) {
   const { connected, accountLogin, installedAt } = installation;
   const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const installUrl = getGithubInstallationUrl(userId);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pt-6">

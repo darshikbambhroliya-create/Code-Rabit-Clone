@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { env } from "@/env";
 import { prisma } from "./db";
 import { nextCookies } from "better-auth/next-js";
 
@@ -18,8 +19,8 @@ export const auth = betterAuth({
   },
   socialProviders: {
     github: {
-      clientId: (process.env.GITHUB_KEY as string) ?? "Hello",
-      clientSecret: (process.env.GITHUB_SECRET as string) ?? "Hello",
+      clientId: env.GITHUB_KEY,
+      clientSecret: env.GITHUB_SECRET,
       mapProfileToUser:async(profile)=>({email:profile.email ?? `${profile.id}@users.noreply.github.com`})
 
     },

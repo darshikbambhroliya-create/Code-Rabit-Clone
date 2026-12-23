@@ -4,20 +4,13 @@ import {
   createHash,
   randomBytes,
 } from "crypto";
+import { env } from "@/env";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 
 function getEncryptionKey(): Buffer {
-  const secret =
-    process.env.AI_KEY_ENCRYPTION_SECRET || process.env.BETTER_AUTH_SECRET;
-
-  if (!secret) {
-    throw new Error(
-      "AI_KEY_ENCRYPTION_SECRET (or BETTER_AUTH_SECRET) is missing"
-    );
-  }
-
+  const secret = env.AI_KEY_ENCRYPTION_SECRET || env.BETTER_AUTH_SECRET;
   return createHash("sha256").update(secret).digest();
 }
 

@@ -2,15 +2,17 @@ import { Suspense } from "react";
 import { DashboardHeader } from "@/features/dashboard/component/dashboardHeader";
 import { getInstallationStatus } from "@/features/github/action/installation";
 import { GithubConnectCard } from "@/features/github/components/GithubCard";
+import { getGithubInstallationUrl } from "@/features/github/utils/github-app";
 import { requireAuth } from "@/features/auth/actions";
 
 async function GithubAppContent() {
   const session = await requireAuth();
 
   const installation = await getInstallationStatus(session.user.id);
+  const installUrl = getGithubInstallationUrl(session.user.id);
 
   return (
-    <GithubConnectCard userId={session.user.id} installation={installation} />
+    <GithubConnectCard installUrl={installUrl} installation={installation} />
   );
 }
 

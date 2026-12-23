@@ -1,5 +1,6 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
+import { env } from "@/env";
 import { prisma } from "@/utils/db";
 import { decryptApiKey } from "./crypto";
 import {
@@ -136,7 +137,7 @@ export async function resolveAiModel(userId?: string): Promise<ResolvedAiModel> 
   }
 
   // Fallback to platform RapidRouter key
-  const platformKey = process.env.RAPIDROUTER_API_KEY;
+  const platformKey = env.RAPIDROUTER_API_KEY;
   if (!platformKey) {
     throw new Error("RAPIDROUTER_API_KEY is missing");
   }

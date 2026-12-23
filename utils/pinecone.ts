@@ -1,15 +1,12 @@
 import { Pinecone } from "@pinecone-database/pinecone";
+import { env } from "@/env";
 
 const globalForPinecone = globalThis as unknown as {
   pinecone: Pinecone | undefined;
 };
 
 function createPineconeClient() {
-  const apiKey = process.env.PINECONE_API_KEY;
-  if (!apiKey) {
-    throw new Error("PINECONE_API_KEY is missing");
-  }
-  return new Pinecone({ apiKey });
+  return new Pinecone({ apiKey: env.PINECONE_API_KEY });
 }
 
 export function getPineconeClient() {
@@ -20,10 +17,6 @@ export function getPineconeClient() {
 }
 
 export function getPineconeIndex(namespace?: string) {
-  const indexName = process.env.PINECONE_INDEX;
-  if (!indexName) {
-    throw new Error("PINECONE_INDEX is missing");
-  }
   const client = getPineconeClient();
-  return client.index({ name: indexName, namespace });
+  return client.index({ name: env.PINECONE_INDEX, namespace });
 }
