@@ -51,7 +51,7 @@ const EMPTY_STATS: DashboardStats = {
   recentSyncs: [],
 };
 
-const GITHUB_TIMEOUT_MS = 3000;
+const GITHUB_TIMEOUT_MS = 8000;
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -105,9 +105,21 @@ export async function deleteInstallation(userId: string) {
 
   const app = getGithubApp();
 
-  await app.octokit.request("DELETE /app/installations/{installation_id}", {
-    installation_id: installation.installationId,
-  });
+  try {
+    await app.octokit.request("DELETE /app/installations/{installation_id}", {
+      installation_id: installation.installationId,
+    });
+  } catch (error) {
+    // Ignore 404 when already uninstalled on GitHub or owned by another app (e.g. dev vs. prod)
+    const status =
+      typeof error === "object" && error !== null && "status" in error
+        ? (error as { status?: number }).status
+        : undefined;
+    if (status !== 404) {
+      throw error;
+    }
+  }
+
   await prisma.githubInstallation.delete({
     where: { userId },
   });

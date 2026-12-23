@@ -22,7 +22,7 @@ export type PullRequestHistoryItem = {
 };
 
 const MAX_GITHUB_LOOKUPS = 30;
-const GITHUB_LOOKUP_TIMEOUT_MS = 3000;
+const GITHUB_LOOKUP_TIMEOUT_MS = 8000;
 
 async function fetchGithubPrStates(
   installationId: number,
