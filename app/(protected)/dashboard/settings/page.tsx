@@ -1,32 +1,71 @@
 import { Suspense } from "react";
-import { getUserAiConfig } from "@/features/ai/resolve-model";
+import {
+  isAiProviderId,
+  isThinkingPower,
+  type PublicUserAiConfig,
+} from "@/features/ai/providers";
 import { requireAuth } from "@/features/auth/actions";
 import { DashboardHeader } from "@/features/dashboard/component/dashboardHeader";
 import { SettingsView } from "@/features/dashboard/component/settings-view";
+import type { GithubInstallationStatus } from "@/features/dashboard/lib/type";
 import { getSettingsUsage } from "@/features/dashboard/server/stats";
-import {
-  getInstallationStatus,
-  getUserInstallationId,
-} from "@/features/github/action/installation";
 import { getGithubInstallationUrl } from "@/features/github/utils/github-app";
+import { prisma } from "@/utils/db";
 
 async function SettingsContent() {
   const session = await requireAuth();
   const userId = session.user.id;
 
-  const [installation, installationId, aiConfig] = await Promise.all([
-    getInstallationStatus(userId),
-    getUserInstallationId(userId),
-    getUserAiConfig(userId).catch((error) => {
-      console.warn(
-        "Could not load user_ai_config (run prisma db push if table is missing):",
-        error
-      );
-      return null;
-    }),
-  ]);
+  // Fetch GitHub installation + BYOK config in ONE database roundtrip
+  const userRecord = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      githubApp: {
+        select: {
+          installationId: true,
+          accountLogin: true,
+          createdAt: true,
+        },
+      },
+      aiConfig: {
+        select: {
+          provider: true,
+          model: true,
+          thinkingPower: true,
+          baseUrl: true,
+          apiKeyHint: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
 
-  const usage = await getSettingsUsage(installationId);
+  const installation: GithubInstallationStatus = userRecord?.githubApp
+    ? {
+        connected: true,
+        accountLogin: userRecord.githubApp.accountLogin,
+        installedAt: userRecord.githubApp.createdAt.toISOString(),
+      }
+    : { connected: false, accountLogin: null, installedAt: null };
+
+  const aiConfig: PublicUserAiConfig | null = userRecord?.aiConfig
+    ? {
+        provider: isAiProviderId(userRecord.aiConfig.provider)
+          ? userRecord.aiConfig.provider
+          : "rapidrouter",
+        model: userRecord.aiConfig.model,
+        thinkingPower: isThinkingPower(userRecord.aiConfig.thinkingPower)
+          ? userRecord.aiConfig.thinkingPower
+          : "medium",
+        baseUrl: userRecord.aiConfig.baseUrl,
+        apiKeyHint: userRecord.aiConfig.apiKeyHint,
+        updatedAt: userRecord.aiConfig.updatedAt.toISOString(),
+      }
+    : null;
+
+  const usage = await getSettingsUsage(
+    userRecord?.githubApp?.installationId ?? null
+  );
 
   return (
     <div className="pt-6">

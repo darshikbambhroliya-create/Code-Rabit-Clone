@@ -20,8 +20,12 @@ import {
   SakuraCorner,
   ToriiGitMark,
 } from "@/components/japanese-art";
+import { BackgroundBeams } from "@/components/ui/background-beams";
 import { Button } from "@/components/ui/button";
+import { CardSpotlight } from "@/components/ui/card-spotlight";
+import { FlipWords } from "@/components/ui/flip-words";
 import { ModeToggle } from "@/components/ui/mode-toggle";
+import { LandingAuthNav } from "@/features/auth/components/LandingAuthNav";
 
 const diffLines = [
   { num: 1, type: "ctx", code: "export async function getUserRepo(id: string) {" },
@@ -130,22 +134,7 @@ export default function HomePage() {
 
           <div className="flex items-center gap-2">
             <ModeToggle />
-            <Button
-              size="sm"
-              variant="ghost"
-              nativeButton={false}
-              render={<Link href="/dashboard" />}
-              className="hidden sm:inline-flex"
-            >
-              Dashboard
-            </Button>
-            <Button
-              size="sm"
-              nativeButton={false}
-              render={<Link href="/sign-in" />}
-            >
-              Sign in
-            </Button>
+            <LandingAuthNav />
           </div>
         </div>
       </header>
@@ -158,6 +147,7 @@ export default function HomePage() {
         >
           {/* Hero Bento Card */}
           <div className="relative isolate flex min-h-[340px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-7 shadow-xs sm:p-10 lg:col-span-8">
+            <BackgroundBeams className="opacity-45" />
             {/* Sakura branch + Pagoda sun art on the right */}
             <SakuraBranch className="absolute -top-2 -right-3 -z-10 w-[260px] text-foreground sm:w-[320px]" />
             <PagodaScene
@@ -174,8 +164,17 @@ export default function HomePage() {
 
               <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-5xl sm:leading-[1.08]">
                 Review every pull request with{" "}
-                <span className="bg-gradient-to-r from-primary to-brand-gold bg-clip-text text-transparent">
-                  full codebase context
+                <span className="inline-block">
+                  <FlipWords
+                    words={[
+                      "full repo context",
+                      "zero noise",
+                      "real bug checks",
+                      "instant feedback",
+                    ]}
+                    duration={2800}
+                    className="px-0 text-primary"
+                  />
                 </span>
               </h1>
 
@@ -402,9 +401,9 @@ export default function HomePage() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (
-              <div
+              <CardSpotlight
                 key={feature.title}
-                className="group rounded-xl border border-foreground/15 bg-card p-5 transition-colors hover:border-primary/50"
+                className="group border-foreground/15 bg-card p-5 transition-colors hover:border-primary/50"
               >
                 <div className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-primary transition-colors group-hover:border-primary/30 group-hover:bg-primary/10">
                   <feature.icon className="size-4" />
@@ -415,7 +414,7 @@ export default function HomePage() {
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   {feature.description}
                 </p>
-              </div>
+              </CardSpotlight>
             ))}
           </div>
         </section>
@@ -423,6 +422,7 @@ export default function HomePage() {
         {/* Bottom CTA Bento Card */}
         <section className="pt-2">
           <div className="relative isolate overflow-hidden rounded-xl border border-foreground/20 bg-gradient-to-br from-primary/10 via-card to-brand-gold/10 p-8 text-center sm:p-12">
+            <BackgroundBeams className="opacity-35" />
             <div className="bg-seigaiha pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-24 opacity-60 [mask-image:linear-gradient(to_top,#000_0%,transparent_100%)]" />
             <div className="relative z-10">
               <h2 className="mx-auto max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">

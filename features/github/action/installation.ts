@@ -1,4 +1,6 @@
+import { cache } from "react";
 import type { GithubInstallationStatus } from "@/features/dashboard/lib/type";
+import { recordActivity } from "@/features/history/server/log";
 import { prisma } from "@/utils/db";
 import { getGithubApp } from "../utils/github-app";
 import type { PullRequestWebhookPayload } from "../server/webhookhandler";
@@ -23,10 +25,20 @@ function buildDisconnectStatus(): GithubInstallationStatus {
   return { connected: false, accountLogin: null, installedAt: null };
 }
 
-export async function getInstallationStatus(userId: string) {
-  const installation = await prisma.githubInstallation.findUnique({
+// Deduplicate github_installation lookups within one request (e.g. Overview & Settings)
+const findInstallationByUser = cache(async (userId: string) => {
+  return prisma.githubInstallation.findUnique({
     where: { userId },
+    select: {
+      installationId: true,
+      accountLogin: true,
+      createdAt: true,
+    },
   });
+});
+
+export async function getInstallationStatus(userId: string) {
+  const installation = await findInstallationByUser(userId);
   if (!installation) {
     return buildDisconnectStatus();
   }
@@ -58,6 +70,16 @@ export async function saveInstallation(userId: string, installationId: number) {
       accountLogin,
       accountType: data.target_type ?? null,
     },
+  });
+
+  await recordActivity({
+    userId,
+    installationId,
+    category: "github",
+    action: "connected",
+    status: "success",
+    target: accountLogin ? `@${accountLogin}` : "GitHub App",
+    summary: "Connected GitHub App installation.",
   });
 
   // Re-link previously synced repos & PR history to the new installationId
@@ -123,6 +145,18 @@ export async function deleteInstallation(userId: string) {
   await prisma.githubInstallation.delete({
     where: { userId },
   });
+
+  await recordActivity({
+    userId,
+    installationId: installation.installationId,
+    category: "github",
+    action: "disconnected",
+    status: "warning",
+    target: installation.accountLogin
+      ? `@${installation.accountLogin}`
+      : "GitHub App",
+    summary: "Disconnected GitHub App installation.",
+  });
 }
 
 export async function getUserByInstallationId(installationId: number) {
@@ -139,16 +173,8 @@ export async function getUserByInstallationId(installationId: number) {
 }
 
 export async function getUserInstallationId(userId: string) {
-  const user = await prisma.githubInstallation.findFirst({
-    where: {
-      userId,
-    },
-    select: { installationId: true },
-  });
-  if (!user) {
-    return null;
-  }
-  return user.installationId;
+  const installation = await findInstallationByUser(userId);
+  return installation?.installationId ?? null;
 }
 
 function getAuthorLogin(user: { login: string } | null): string | null {

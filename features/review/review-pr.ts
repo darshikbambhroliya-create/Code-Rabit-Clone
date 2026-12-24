@@ -5,6 +5,7 @@ import { chunkPrFiles } from "./chunkcode";
 import { generateReviewFunction } from "../ai/generateReview";
 import { postPrComment } from "../ai/postPrComment";
 import { getUserByInstallationId } from "../github/action/installation";
+import { recordActivity } from "../history/server/log";
 import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
 import {
   buildPrNameSpace,
@@ -36,12 +37,23 @@ export const ReviewPrRequest = inngest.createFunction(
         .slice(0, 240);
 
       await step.run("mark-failed", async () => {
-        await prisma.pull_request.update({
+        const failedPr = await prisma.pull_request.update({
           where: { id: pullRequestId },
           data: {
             Status: "failed",
             reviewComment: failureReason,
           },
+          select: { installationId: true, repoFullName: true, prNumber: true },
+        });
+        const userId = await getUserByInstallationId(failedPr.installationId);
+        await recordActivity({
+          userId,
+          installationId: failedPr.installationId,
+          category: "pr",
+          action: "failed",
+          status: "failed",
+          target: `${failedPr.repoFullName}#${failedPr.prNumber}`,
+          summary: `PR review failed: ${failureReason}`,
         });
       });
     },
@@ -80,6 +92,16 @@ export const ReviewPrRequest = inngest.createFunction(
             reviewComment:
               "Skipped: sync this repository to enable automatic AI PR reviews.",
           },
+        });
+        const userId = await getUserByInstallationId(PullRequest.installationId);
+        await recordActivity({
+          userId,
+          installationId: PullRequest.installationId,
+          category: "pr",
+          action: "skipped",
+          status: "warning",
+          target: `${PullRequest.repoFullName}#${PullRequest.prNumber}`,
+          summary: "Skipped: repository is not synced.",
         });
       });
 
@@ -168,6 +190,15 @@ export const ReviewPrRequest = inngest.createFunction(
           reviewComment: review,
           reviewAt: new Date(),
         },
+      });
+      await recordActivity({
+        userId: ownerUserId,
+        installationId: PullRequest.installationId,
+        category: "pr",
+        action: "reviewed",
+        status: "success",
+        target: `${PullRequest.repoFullName}#${PullRequest.prNumber}`,
+        summary: "AI review generated and posted on GitHub.",
       });
     });
     return { PullRequestId, review, status: "reviewed" };

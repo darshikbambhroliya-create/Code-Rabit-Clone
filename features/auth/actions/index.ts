@@ -1,4 +1,5 @@
 "use server";
+import { cache } from "react";
 import { auth } from "@/utils/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -22,11 +23,15 @@ export async function signWithGithub(formData: FormData) {
   }
 }
 
-export async function getServerSession() {
-  const session = await auth.api.getSession({
+// Deduplicate session lookups within a single server render (e.g. layout + page)
+const readSessionOnce = cache(async () => {
+  return auth.api.getSession({
     headers: await headers(),
   });
-  return session;
+});
+
+export async function getServerSession() {
+  return readSessionOnce();
 }
 export async function requireAuth() {
   const session = await getServerSession();

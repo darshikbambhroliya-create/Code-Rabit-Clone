@@ -1,21 +1,22 @@
 "use client";
 
 import { motion, useMotionTemplate, useMotionValue } from "motion/react";
-import React, { MouseEvent as ReactMouseEvent, useState } from "react";
-import { CanvasRevealEffect } from "@/components/ui/canvas-reveal-effect";
+import React, { MouseEvent as ReactMouseEvent } from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Lightweight mouse-following spotlight card themed to MergeStamp.
+ * Uses pure CSS radial masking (no Three.js / WebGL bundle overhead).
+ */
 export const CardSpotlight = ({
   children,
   radius = 280,
   color = "color-mix(in oklch, var(--primary) 16%, transparent)",
-  showReveal = false,
   className,
   ...props
 }: {
   radius?: number;
   color?: string;
-  showReveal?: boolean;
   children: React.ReactNode;
 } & React.HTMLAttributes<HTMLDivElement>) => {
   const mouseX = useMotionValue(0);
@@ -31,8 +32,6 @@ export const CardSpotlight = ({
     mouseY.set(clientY - top);
   }
 
-  const [isHovering, setIsHovering] = useState(false);
-
   return (
     <div
       className={cn(
@@ -40,8 +39,6 @@ export const CardSpotlight = ({
         className
       )}
       onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={() => setIsHovering(false)}
       {...props}
     >
       <motion.div
@@ -56,19 +53,7 @@ export const CardSpotlight = ({
             )
           `,
         }}
-      >
-        {showReveal && isHovering ? (
-          <CanvasRevealEffect
-            animationSpeed={5}
-            containerClassName="bg-transparent absolute inset-0 pointer-events-none"
-            colors={[
-              [222, 106, 40], // Burnt orange
-              [217, 154, 69], // Warm ochre gold
-            ]}
-            dotSize={3}
-          />
-        ) : null}
-      </motion.div>
+      />
       <div className="relative z-10 h-full">{children}</div>
     </div>
   );

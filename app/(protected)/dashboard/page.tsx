@@ -18,7 +18,9 @@ import {
   PagodaScene,
   SakuraBranch,
 } from "@/components/japanese-art";
+import { BackgroundBeams } from "@/components/ui/background-beams";
 import { Button } from "@/components/ui/button";
+import { CardSpotlight } from "@/components/ui/card-spotlight";
 import {
   Card,
   CardContent,
@@ -80,8 +82,9 @@ async function DashboardContent() {
     <div className="space-y-4 pt-6 sm:space-y-5">
       {/* Bento Row 1: Wide Welcome Card (7) + Stacked Repos Stats (5) */}
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
-        {/* Welcome Bento Card with Sakura Branch, Pagoda Enso & Seigaiha Waves */}
+        {/* Welcome Bento Card with Aceternity Beams, Sakura Branch, Pagoda Enso & Seigaiha Waves */}
         <div className="relative isolate flex min-h-[248px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card p-6 shadow-xs sm:p-7 lg:col-span-7">
+          <BackgroundBeams className="opacity-45" />
           <SakuraBranch className="absolute -top-3 -right-6 -z-10 w-[230px] text-foreground/85 sm:w-[270px]" />
           <PagodaScene
             variant="enso"
@@ -166,35 +169,31 @@ async function DashboardContent() {
 
         {/* Right Stacked Stat Bento Tiles */}
         <div className="grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-          <Card className="flex flex-col justify-between border-border bg-card shadow-xs">
-            <CardHeader className="pb-1">
-              <CardDescription className="text-xs font-medium">
-                Total Repositories
-              </CardDescription>
-              <CardTitle className="text-4xl font-semibold tracking-tight tabular-nums">
-                {stats.totalRepos !== null ? stats.totalRepos : "—"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
+          <CardSpotlight className="flex flex-col justify-between p-5">
+            <p className="text-xs font-medium text-muted-foreground">
+              Total Repositories
+            </p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">
+              {stats.totalRepos !== null ? stats.totalRepos : "—"}
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">
               {installation.connected
                 ? "Accessible via GitHub App"
                 : "Connect GitHub App to load"}
-            </CardContent>
-          </Card>
+            </p>
+          </CardSpotlight>
 
-          <Card className="flex flex-col justify-between border-border bg-card shadow-xs">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium">
-                Synced Repositories
-              </CardDescription>
-              <CardTitle className="text-3xl font-semibold tracking-tight tabular-nums">
-                {stats.syncedRepos}
-                <span className="ml-1.5 text-lg font-normal text-muted-foreground">
-                  / {FREE_MAX_REPOS}
-                </span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+          <CardSpotlight className="flex flex-col justify-between p-5">
+            <p className="text-xs font-medium text-muted-foreground">
+              Synced Repositories
+            </p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
+              {stats.syncedRepos}
+              <span className="ml-1.5 text-lg font-normal text-muted-foreground">
+                / {FREE_MAX_REPOS}
+              </span>
+            </p>
+            <div className="mt-3 space-y-2">
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-primary to-brand-gold transition-all"
@@ -206,8 +205,8 @@ async function DashboardContent() {
                   ? `${stats.syncingRepos} currently syncing`
                   : "Ready for AI reviews"}
               </p>
-            </CardContent>
-          </Card>
+            </div>
+          </CardSpotlight>
         </div>
       </div>
 
@@ -267,20 +266,18 @@ async function DashboardContent() {
       {/* Bento Row 2: AI API Key + Active & Failed + Quick Actions */}
       <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
         {/* AI API Key Bento Card */}
-        <Link href="/dashboard/settings" className="group block">
-          <Card className="flex h-full flex-col justify-between border-border bg-card shadow-xs transition-colors group-hover:border-primary/45">
-            <CardHeader className="pb-2">
-              <div className="flex items-start justify-between gap-2">
-                <CardDescription className="text-xs font-medium">
-                  AI API Key
-                </CardDescription>
-                <HankoStamp char="鍵" className="size-7 text-xs" />
-              </div>
-              <CardTitle className="text-2xl font-semibold tracking-tight">
-                {aiConfig ? "Connected" : "Not added"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex items-center gap-2 truncate text-xs text-muted-foreground">
+        <Link href="/dashboard/settings" className="group block h-full">
+          <CardSpotlight className="flex h-full flex-col justify-between p-5">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                AI API Key
+              </span>
+              <HankoStamp char="鍵" className="size-7 text-xs" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight">
+              {aiConfig ? "Connected" : "Not added"}
+            </p>
+            <div className="mt-3 flex items-center gap-2 truncate text-xs text-muted-foreground">
               <KeyRound
                 className={cn(
                   "size-3.5 shrink-0",
@@ -292,36 +289,34 @@ async function DashboardContent() {
                   ? `${aiConfig.model} · ${aiConfig.thinkingPower}`
                   : "Add key in Settings to sync"}
               </span>
-            </CardContent>
-          </Card>
+            </div>
+          </CardSpotlight>
         </Link>
 
         {/* Active & Failed Bento Card */}
-        <Card
+        <CardSpotlight
           className={cn(
-            "flex flex-col justify-between border-border bg-card shadow-xs",
+            "flex flex-col justify-between p-5",
             stats.failedPrs + stats.failedRepos > 0 && "border-amber-500/40"
           )}
         >
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardDescription className="text-xs font-medium">
-                Active &amp; Failed
-              </CardDescription>
-              <AlertTriangle
-                className={cn(
-                  "size-4",
-                  stats.failedPrs + stats.failedRepos > 0
-                    ? "text-amber-500"
-                    : "text-muted-foreground"
-                )}
-              />
-            </div>
-            <CardTitle className="text-4xl font-semibold tracking-tight tabular-nums">
-              {attentionCount}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              Active &amp; Failed
+            </span>
+            <AlertTriangle
+              className={cn(
+                "size-4",
+                stats.failedPrs + stats.failedRepos > 0
+                  ? "text-amber-500"
+                  : "text-muted-foreground"
+              )}
+            />
+          </div>
+          <p className="mt-2 text-4xl font-semibold tracking-tight tabular-nums">
+            {attentionCount}
+          </p>
+          <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
             <span
               className={cn(
                 "size-2 rounded-full",
@@ -335,8 +330,8 @@ async function DashboardContent() {
             {attentionCount === 0
               ? "All queues clear"
               : `${stats.activePrs + stats.syncingRepos} in progress · ${stats.failedPrs + stats.failedRepos} failed`}
-          </CardContent>
-        </Card>
+          </div>
+        </CardSpotlight>
 
         {/* Quick Actions Bento Card */}
         <Card className="flex flex-col justify-between border-border bg-card shadow-xs">

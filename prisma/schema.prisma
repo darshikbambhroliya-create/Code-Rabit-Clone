@@ -144,3 +144,21 @@ model UserAiConfig {
 
   @@map("user_ai_config")
 }
+
+// Persistent append-only diary of events (never deleted when a repo is removed!)
+model ActivityLog {
+  id             String   @id @default(cuid())
+  userId         String?
+  installationId Int?
+  category       String // "sync" | "pr" | "github" | "ai"
+  action         String // "synced" | "failed" | "cancelled" | "removed" | "reviewed" | "skipped" | "connected" | "disconnected" | "updated"
+  status         String // "success" | "failed" | "warning" | "info"
+  target         String // e  .g. "owner/repo" or "owner/repo#42"
+  summary        String // Short human-readable line or failure reason (never API keys or review text)
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([installationId, createdAt])
+  @@index([createdAt])
+  @@map("activity_log")
+}

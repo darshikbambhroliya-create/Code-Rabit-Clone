@@ -76,8 +76,8 @@ export function GithubConnectCard({ installUrl, installation }: Props) {
           className={cn(
             "h-1 w-full",
             connected
-              ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-blue-500"
-              : "bg-gradient-to-r from-blue-500/40 via-primary/40 to-transparent"
+              ? "bg-gradient-to-r from-emerald-500 via-brand-gold to-primary"
+              : "bg-gradient-to-r from-primary/60 via-brand-gold/50 to-transparent"
           )}
         />
 

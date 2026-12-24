@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { getGithubApp } from "@/features/github/utils/github-app";
 import { prisma } from "@/utils/db";
 
@@ -70,6 +71,9 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 async function getTotalGithubRepos(
   installationId: number
 ): Promise<number | null> {
+  "use cache";
+  cacheLife("minutes");
+
   try {
     const app = getGithubApp();
     const result = await withTimeout(
@@ -91,92 +95,105 @@ async function getTotalGithubRepos(
 }
 
 export async function getSettingsUsage(installationId: number | null) {
+  "use cache";
+  cacheLife("seconds");
+
   if (!installationId) {
     return { syncedRepos: 0, totalPrs: 0, reviewedPrs: 0 };
   }
 
-  const [syncedRepos, totalPrs, reviewedPrs] = await Promise.all([
+  // 2 lightweight queries instead of 3 separate count() calls
+  const [syncedRepos, prGroups] = await Promise.all([
     prisma.repoSync.count({ where: { installationId, status: "synced" } }),
-    prisma.pull_request.count({ where: { installationId } }),
-    prisma.pull_request.count({ where: { installationId, Status: "reviewed" } }),
+    prisma.pull_request.groupBy({
+      by: ["Status"],
+      where: { installationId },
+      _count: { _all: true },
+    }),
   ]);
+
+  let totalPrs = 0;
+  let reviewedPrs = 0;
+  for (const group of prGroups) {
+    totalPrs += group._count._all;
+    if (group.Status === "reviewed") {
+      reviewedPrs += group._count._all;
+    }
+  }
 
   return { syncedRepos, totalPrs, reviewedPrs };
 }
 
-export async function getDashboardStats(
-  installationId: number | null
-): Promise<DashboardStats> {
-  if (!installationId) {
-    return EMPTY_STATS;
+async function getDashboardDbStats(installationId: number) {
+  "use cache";
+  cacheLife("seconds");
+
+  // 4 lightweight queries instead of 7 separate count/findMany calls
+  const [repoGroups, prGroups, recentPrRows, recentSyncRows] =
+    await Promise.all([
+      prisma.repoSync.groupBy({
+        by: ["status"],
+        where: { installationId },
+        _count: { _all: true },
+      }),
+      prisma.pull_request.groupBy({
+        by: ["Status"],
+        where: { installationId },
+        _count: { _all: true },
+      }),
+      prisma.pull_request.findMany({
+        where: { installationId },
+        orderBy: { updatedAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          repoFullName: true,
+          prNumber: true,
+          title: true,
+          authorLogin: true,
+          Status: true,
+          reviewAt: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.repoSync.findMany({
+        where: { installationId },
+        orderBy: { updatedAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          repoFullName: true,
+          branch: true,
+          status: true,
+          chunkCount: true,
+          syncedAt: true,
+          updatedAt: true,
+        },
+      }),
+    ]);
+
+  let syncedRepos = 0;
+  let syncingRepos = 0;
+  let failedRepos = 0;
+  for (const group of repoGroups) {
+    if (group.status === "synced") syncedRepos += group._count._all;
+    else if (group.status === "pending" || group.status === "syncing") {
+      syncingRepos += group._count._all;
+    } else if (group.status === "failed") failedRepos += group._count._all;
   }
 
-  const [
-    totalRepos,
-    syncedRepos,
-    syncingRepos,
-    failedRepos,
-    activePrs,
-    failedPrs,
-    recentPrRows,
-    recentSyncRows,
-  ] = await Promise.all([
-    getTotalGithubRepos(installationId),
-    prisma.repoSync.count({
-      where: { installationId, status: "synced" },
-    }),
-    prisma.repoSync.count({
-      where: { installationId, status: { in: ["pending", "syncing"] } },
-    }),
-    prisma.repoSync.count({
-      where: { installationId, status: "failed" },
-    }),
-    prisma.pull_request.count({
-      where: { installationId, Status: { in: ["pending", "processing"] } },
-    }),
-    prisma.pull_request.count({
-      where: { installationId, Status: "failed" },
-    }),
-    prisma.pull_request.findMany({
-      where: { installationId },
-      orderBy: { updatedAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        repoFullName: true,
-        prNumber: true,
-        title: true,
-        authorLogin: true,
-        Status: true,
-        reviewAt: true,
-        updatedAt: true,
-        reviewComment: true,
-      },
-    }),
-    prisma.repoSync.findMany({
-      where: { installationId },
-      orderBy: { updatedAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        repoFullName: true,
-        branch: true,
-        status: true,
-        chunkCount: true,
-        syncedAt: true,
-        updatedAt: true,
-      },
-    }),
-  ]);
+  let activePrs = 0;
+  let failedPrs = 0;
+  for (const group of prGroups) {
+    if (group.Status === "pending" || group.Status === "processing") {
+      activePrs += group._count._all;
+    } else if (group.Status === "failed") failedPrs += group._count._all;
+  }
 
   return {
-    totalRepos,
     syncedRepos,
     syncingRepos,
     failedRepos,
-    totalChunks: 0,
-    totalPrs: 0,
-    reviewedPrs: 0,
     activePrs,
     failedPrs,
     recentPrs: recentPrRows.map((row) => ({
@@ -188,7 +205,7 @@ export async function getDashboardStats(
       status: row.Status,
       reviewAt: row.reviewAt ? row.reviewAt.toISOString() : null,
       updatedAt: row.updatedAt.toISOString(),
-      hasReview: Boolean(row.reviewComment),
+      hasReview: Boolean(row.reviewAt),
     })),
     recentSyncs: recentSyncRows.map((row) => ({
       id: row.id,
@@ -199,5 +216,26 @@ export async function getDashboardStats(
       syncedAt: row.syncedAt ? row.syncedAt.toISOString() : null,
       updatedAt: row.updatedAt.toISOString(),
     })),
+  };
+}
+
+export async function getDashboardStats(
+  installationId: number | null
+): Promise<DashboardStats> {
+  if (!installationId) {
+    return EMPTY_STATS;
+  }
+
+  const [totalRepos, dbStats] = await Promise.all([
+    getTotalGithubRepos(installationId),
+    getDashboardDbStats(installationId),
+  ]);
+
+  return {
+    totalRepos,
+    totalChunks: 0,
+    totalPrs: 0,
+    reviewedPrs: 0,
+    ...dbStats,
   };
 }

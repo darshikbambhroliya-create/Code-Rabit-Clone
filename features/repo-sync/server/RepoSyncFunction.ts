@@ -1,5 +1,8 @@
 import { inngest } from "@/app/inngest/client";
+import { getUserByInstallationId } from "@/features/github/action/installation";
 import { getGithubApp } from "@/features/github/utils/github-app";
+import { FREE_MAX_REPOS } from "./quota";
+import { recordActivity } from "@/features/history/server/log";
 import type { CodeChunk } from "@/features/review/types/review";
 import { prisma } from "@/utils/db";
 import { getPineconeIndex } from "@/utils/pinecone";
@@ -214,19 +217,36 @@ export async function triggerRepoSync(
   repoFullName: string,
   branch: string
 ) {
-  const existing = await prisma.repoSync.findUnique({
-    where: { repoFullName },
-    select: { status: true },
-  });
+  const repoSync = await prisma.$transaction(async (tx) => {
+    const existing = await tx.repoSync.findUnique({
+      where: { repoFullName },
+      select: { status: true },
+    });
 
-  if (existing?.status === "pending" || existing?.status === "syncing") {
-    throw new Error("A sync is already running for this repository.");
-  }
+    if (existing?.status === "pending" || existing?.status === "syncing") {
+      throw new Error("A sync is already running for this repository.");
+    }
 
-  const repoSync = await prisma.repoSync.upsert({
-    where: { repoFullName },
-    create: { installationId, repoFullName, branch, status: "pending" },
-    update: { installationId, branch, status: "pending" },
+    // Re-check inside transaction so concurrent clicks cannot exceed FREE_MAX_REPOS
+    const otherUsedSlots = await tx.repoSync.count({
+      where: {
+        installationId,
+        repoFullName: { not: repoFullName },
+        status: { in: ["pending", "syncing", "synced"] },
+      },
+    });
+
+    if (otherUsedSlots >= FREE_MAX_REPOS) {
+      throw new Error(
+        `All ${FREE_MAX_REPOS} repo slots are used. Remove a synced repo (or cancel a running sync) to add another.`
+      );
+    }
+
+    return tx.repoSync.upsert({
+      where: { repoFullName },
+      create: { installationId, repoFullName, branch, status: "pending" },
+      update: { installationId, branch, status: "pending" },
+    });
   });
 
   try {
@@ -274,9 +294,23 @@ export const RepoSyncFunction = inngest.createFunction(
       }
 
       await step.run("mark-failed", async () => {
-        await prisma.repoSync.update({
+        const failedSync = await prisma.repoSync.update({
           where: { id: repoSyncId },
           data: { status: "failed" },
+          select: { installationId: true, repoFullName: true, branch: true },
+        });
+        const rawError = event.data.error as { message?: string } | undefined;
+        const reason = rawError?.message || "Sync job failed.";
+        const userId = await getUserByInstallationId(failedSync.installationId);
+
+        await recordActivity({
+          userId,
+          installationId: failedSync.installationId,
+          category: "sync",
+          action: "failed",
+          status: "failed",
+          target: failedSync.repoFullName,
+          summary: `Sync failed (${failedSync.branch}): ${reason}`,
         });
       });
     },
@@ -383,6 +417,16 @@ export const RepoSyncFunction = inngest.createFunction(
           chunkCount,
           syncedAt: new Date(),
         },
+      });
+      const userId = await getUserByInstallationId(repoSync.installationId);
+      await recordActivity({
+        userId,
+        installationId: repoSync.installationId,
+        category: "sync",
+        action: "synced",
+        status: "success",
+        target: repoSync.repoFullName,
+        summary: `Synced ${allowedFiles.length} files on branch ${repoSync.branch}.`,
       });
     });
 

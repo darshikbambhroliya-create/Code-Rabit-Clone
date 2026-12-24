@@ -61,10 +61,16 @@ export async function SyncRepoCodeBase(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to start repo sync.";
-    const alreadyRunning = message.toLowerCase().includes("already running");
+    const lower = message.toLowerCase();
+    const alreadyRunning = lower.includes("already running");
+    const repoLimit = lower.includes("repo slots are used");
     return {
       ok: false,
-      code: alreadyRunning ? "already_running" : "unknown",
+      code: alreadyRunning
+        ? "already_running"
+        : repoLimit
+          ? "repo_limit"
+          : "unknown",
       error: message,
     };
   }

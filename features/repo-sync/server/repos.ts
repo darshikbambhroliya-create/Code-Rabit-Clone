@@ -1,5 +1,7 @@
 import { inngest } from "@/app/inngest/client";
+import { getUserByInstallationId } from "@/features/github/action/installation";
 import { getGithubApp } from "@/features/github/utils/github-app";
+import { recordActivity } from "@/features/history/server/log";
 import { prisma } from "@/utils/db";
 import { getPineconeIndex } from "@/utils/pinecone";
 import { buildRepoNamespace } from "./RepoSyncFunction";
@@ -88,7 +90,7 @@ export async function cancelRepoSync(
 ) {
   const repoSync = await prisma.repoSync.findUnique({
     where: { repoFullName },
-    select: { id: true, installationId: true },
+    select: { id: true, installationId: true, branch: true },
   });
 
   if (!repoSync || repoSync.installationId !== installationId) {
@@ -99,6 +101,17 @@ export async function cancelRepoSync(
   await prisma.repoSync.update({
     where: { id: repoSync.id },
     data: { status: "failed" },
+  });
+
+  const cancelUserId = await getUserByInstallationId(installationId);
+  await recordActivity({
+    userId: cancelUserId,
+    installationId,
+    category: "sync",
+    action: "cancelled",
+    status: "warning",
+    target: repoFullName,
+    summary: `Sync cancelled on branch ${repoSync.branch}.`,
   });
 
   try {
@@ -163,6 +176,18 @@ export async function unsyncRepo(
   // Remove the RepoSync record to free 1 repo slot + all chunk quota
   await prisma.repoSync.delete({
     where: { id: repoSync.id },
+  });
+
+  // Keep a permanent history entry even after the repo is removed
+  const ownerUserId = await getUserByInstallationId(installationId);
+  await recordActivity({
+    userId: ownerUserId,
+    installationId,
+    category: "sync",
+    action: "removed",
+    status: "info",
+    target: repoFullName,
+    summary: "Removed by user (freed 1 repo slot). Past sync history preserved.",
   });
 
   return { freedChunks: repoSync.chunkCount };

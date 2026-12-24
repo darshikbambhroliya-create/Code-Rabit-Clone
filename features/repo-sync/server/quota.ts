@@ -33,13 +33,18 @@ export async function checkRepoSyncQuota(
   installationId: number,
   repoFullName: string
 ): Promise<RepoSyncQuotaResult> {
-  const [existing, syncedRepos] = await Promise.all([
+  const [existing, usedSlots] = await Promise.all([
     prisma.repoSync.findUnique({
       where: { repoFullName },
       select: { installationId: true, status: true, syncedAt: true },
     }),
+    // Count pending + syncing + synced repos (excluding this repo) so rapid clicks can't bypass the 2-repo limit
     prisma.repoSync.count({
-      where: { installationId, status: "synced" },
+      where: {
+        installationId,
+        repoFullName: { not: repoFullName },
+        status: { in: ["pending", "syncing", "synced"] },
+      },
     }),
   ]);
 
@@ -60,12 +65,12 @@ export async function checkRepoSyncQuota(
     }
   }
 
-  // Block adding a 3rd repo (allow re-syncing an existing synced repo)
-  if (!isResync && syncedRepos >= FREE_MAX_REPOS) {
+  // Block adding a 3rd repo while 2 other repos are synced or currently syncing
+  if (usedSlots >= FREE_MAX_REPOS) {
     return {
       allowed: false,
       code: "repo_limit",
-      reason: `All ${FREE_MAX_REPOS} repo slots are used. Remove a synced repo to add another.`,
+      reason: `All ${FREE_MAX_REPOS} repo slots are used. Remove a synced repo (or cancel a running sync) to add another.`,
     };
   }
 

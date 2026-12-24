@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AppWindow,
+  Clock,
   Folder,
   GitPullRequest,
   LayoutDashboard,
@@ -48,6 +49,11 @@ export const NavBar = {
     title: "Pull Requests",
     url: "/dashboard/PullRequests",
     icon: GitPullRequest,
+  },
+  history: {
+    title: "History",
+    url: "/dashboard/history",
+    icon: Clock,
   },
   settings: {
     title: "Settings",

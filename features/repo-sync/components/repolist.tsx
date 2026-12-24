@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSpotlight } from "@/components/ui/card-spotlight";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -494,10 +495,11 @@ export default function RepoList() {
             const branchUrl = `${repoUrl}/tree/${encodeURIComponent(repo.defaultBranch)}`;
 
             return (
-              <Card
+              <CardSpotlight
                 key={repo.id}
-                className="group relative flex flex-col justify-between overflow-hidden border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5"
+                className="group relative flex flex-col justify-between overflow-hidden border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md hover:shadow-primary/5"
               >
+                <div className="flex h-full flex-col justify-between gap-4 py-5">
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-primary/0 via-primary/70 to-brand-gold/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
 
                 <CardHeader className="space-y-3 pb-3">
@@ -641,7 +643,8 @@ export default function RepoList() {
                     </div>
                   </div>
                 </CardContent>
-              </Card>
+                </div>
+              </CardSpotlight>
             );
           })}
         </div>

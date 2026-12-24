@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/features/auth/actions";
 import { SIGN_IN_PATH } from "@/features/auth/utils";
+import { recordActivity } from "@/features/history/server/log";
 import { prisma } from "@/utils/db";
 import { encryptApiKey } from "./crypto";
 import {
@@ -143,7 +144,17 @@ export async function saveUserAiConfigAction(
       },
     });
 
+    await recordActivity({
+      userId: session.user.id,
+      category: "ai",
+      action: "updated",
+      status: "success",
+      target: `${input.provider} · ${saved.model}`,
+      summary: `Saved AI key configuration (thinking power: ${thinkingPower}).`,
+    });
+
     revalidatePath("/dashboard/settings");
+    revalidatePath("/dashboard/history");
 
     return {
       ok: true,
@@ -175,7 +186,16 @@ export async function removeUserAiConfigAction(): Promise<
     await prisma.userAiConfig.deleteMany({
       where: { userId: session.user.id },
     });
+    await recordActivity({
+      userId: session.user.id,
+      category: "ai",
+      action: "removed",
+      status: "info",
+      target: "BYOK key",
+      summary: "Removed custom AI API key.",
+    });
     revalidatePath("/dashboard/settings");
+    revalidatePath("/dashboard/history");
     return { ok: true };
   } catch (error) {
     return {
