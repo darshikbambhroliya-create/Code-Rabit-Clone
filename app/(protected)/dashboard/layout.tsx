@@ -1,6 +1,15 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { isAdminEmail } from "@/features/admin/utils";
+import { getServerSession } from "@/features/auth/actions";
 import { AppSidebar } from "@/features/dashboard/component/app-siderbar";
+
+async function AdminAwareSidebar() {
+  const session = await getServerSession();
+  const isAdmin = isAdminEmail(session?.user?.email);
+
+  return <AppSidebar isAdmin={isAdmin} />;
+}
 
 export default function DashboardLayout({
   children,
@@ -9,7 +18,9 @@ export default function DashboardLayout({
 }) {
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <Suspense fallback={<AppSidebar isAdmin={false} />}>
+        <AdminAwareSidebar />
+      </Suspense>
 
       <main className="relative isolate flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip bg-background">
         {/* Subtle Japanese portfolio backdrop: shoji grid + warm vermilion/gold wash */}

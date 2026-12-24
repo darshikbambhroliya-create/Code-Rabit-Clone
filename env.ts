@@ -47,6 +47,9 @@ export const env = createEnv({
       ),
     INNGEST_EVENT_KEY: z.string().min(1).optional(),
     INNGEST_SIGNING_KEY: z.string().min(1).optional(),
+
+    // Owner Admin Dashboard (comma-separated emails allowed to access /dashboard/admin)
+    ADMIN_EMAILS: z.string().min(1).optional(),
   },
 
   /**

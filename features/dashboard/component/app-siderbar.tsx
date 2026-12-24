@@ -9,6 +9,7 @@ import {
   GitPullRequest,
   LayoutDashboard,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 
 import {
@@ -55,8 +56,9 @@ export const NavBar = {
   },
 };
 
-export function AppSidebar() {
+export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
+  const isAdminActive = pathname.startsWith("/dashboard/admin");
 
   return (
     <Sidebar className="border-r border-sidebar-border/80">
@@ -125,6 +127,42 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {isAdmin ? (
+          <SidebarGroup className="mt-4">
+            <SidebarGroupLabel className="px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              Owner
+            </SidebarGroupLabel>
+
+            <SidebarGroupContent className="mt-2">
+              <SidebarMenu className="gap-1">
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={isAdminActive}
+                    tooltip="Admin"
+                    render={<Link href="/dashboard/admin" />}
+                    className={cn(
+                      "h-9 rounded-lg px-2.5 text-sm font-medium transition-colors",
+                      isAdminActive
+                        ? "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 hover:text-primary-foreground"
+                        : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                    )}
+                  >
+                    <ShieldCheck
+                      className={cn(
+                        "size-4 shrink-0",
+                        isAdminActive
+                          ? "text-primary-foreground"
+                          : "text-muted-foreground"
+                      )}
+                    />
+                    <span>Admin</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border/70 p-2.5">

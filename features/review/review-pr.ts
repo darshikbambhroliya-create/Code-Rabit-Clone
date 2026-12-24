@@ -28,10 +28,20 @@ export const ReviewPrRequest = inngest.createFunction(
         return;
       }
 
+      // Save only a short, readable failure reason for status monitoring
+      const rawError = event.data.error as { message?: string } | undefined;
+      const failureReason = (rawError?.message || "PR review failed.")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 240);
+
       await step.run("mark-failed", async () => {
         await prisma.pull_request.update({
           where: { id: pullRequestId },
-          data: { Status: "failed" },
+          data: {
+            Status: "failed",
+            reviewComment: failureReason,
+          },
         });
       });
     },
