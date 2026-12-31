@@ -38,6 +38,7 @@ const ALLOWED_EXTENSIONS = [
   ".yml",
   ".yaml",
   ".md",
+  ".html"
 ];
 
 const SKIPPED_DIRS = [
