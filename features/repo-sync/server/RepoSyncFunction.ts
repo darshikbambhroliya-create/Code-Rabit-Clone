@@ -30,6 +30,8 @@ const ALLOWED_EXTENSIONS = [
   ".php",
   ".sql",
   ".prisma",
+  ".html",
+  ".htm",
   ".css",
   ".json",
   ".yml",
@@ -47,6 +49,16 @@ const SKIPPED_DIRS = [
   "coverage",
   "vendor",
   "generated",
+  ".agents",
+  ".claude",
+  ".cursor",
+  ".gemini",
+  ".windsurf",
+  ".vscode",
+  ".turbo",
+  ".vercel",
+  "__pycache__",
+  ".venv",
 ];
 
 const SKIPPED_FILES = [
