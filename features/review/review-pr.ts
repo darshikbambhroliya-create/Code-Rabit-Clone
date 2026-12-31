@@ -6,7 +6,12 @@ import {
 } from "./pr-files";
 import { chunkPrFiles } from "./chunkcode";
 import { generateReviewFunction } from "../ai/generateReview";
-import { postPrComment } from "../ai/postPrComment";
+import {
+  addPrReaction,
+  buildReviewInProgressComment,
+  postPrComment,
+  updatePrComment,
+} from "../ai/postPrComment";
 import { getUserByInstallationId } from "../github/action/installation";
 import { recordActivity } from "../history/server/log";
 import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
@@ -114,6 +119,33 @@ export const ReviewPrRequest = inngest.createFunction(
     const ownerUserId = await step.run("get-owner-user", async () => {
       return getUserByInstallationId(PullRequest.installationId);
     });
+    const placeholderCommentId = await step.run(
+      "post-review-placeholder",
+      async () => {
+        try {
+          await addPrReaction(
+            PullRequest.installationId,
+            PullRequest.repoFullName,
+            PullRequest.prNumber,
+            "eyes"
+          );
+        } catch {
+          // Reactions are decorative — never block review on permission errors
+        }
+
+        try {
+          return await postPrComment(
+            PullRequest.installationId,
+            PullRequest.repoFullName,
+            PullRequest.prNumber,
+            buildReviewInProgressComment()
+          );
+        } catch {
+          return null;
+        }
+      }
+    );
+
     const chunks = await step.run("breakdown-code", async () => {
       const files = await getPullRequestFiles(
         PullRequest.installationId,
@@ -124,6 +156,18 @@ export const ReviewPrRequest = inngest.createFunction(
     });
     if (chunks.length === 0) {
       await step.run("marked-review-no-code", async () => {
+        if (placeholderCommentId) {
+          try {
+            await updatePrComment(
+              PullRequest.installationId,
+              PullRequest.repoFullName,
+              placeholderCommentId,
+              "**MergeStamp 印** — No reviewable code changes found in this PR."
+            );
+          } catch {
+            // Ignore cleanup failure
+          }
+        }
         await prisma.pull_request.update({
           where: {
             id: PullRequestId,
@@ -140,6 +184,21 @@ export const ReviewPrRequest = inngest.createFunction(
     const changedFilePaths = Array.from(
       new Set(chunks.map((chunk) => chunk.filePath))
     );
+
+    if (placeholderCommentId) {
+      await step.run("update-placeholder-progress", async () => {
+        try {
+          await updatePrComment(
+            PullRequest.installationId,
+            PullRequest.repoFullName,
+            placeholderCommentId,
+            buildReviewInProgressComment(changedFilePaths.length)
+          );
+        } catch {
+          // Progress update is best-effort
+        }
+      });
+    }
 
     const fullFileContents = await step.run(
       "fetch-full-changed-files",
@@ -179,6 +238,20 @@ export const ReviewPrRequest = inngest.createFunction(
       });
     });
     await step.run("post-pr-comment", async () => {
+      if (placeholderCommentId) {
+        try {
+          await updatePrComment(
+            PullRequest.installationId,
+            PullRequest.repoFullName,
+            placeholderCommentId,
+            review
+          );
+          return;
+        } catch {
+          // Comment may have been deleted on GitHub — fall back to posting a fresh one
+        }
+      }
+
       await postPrComment(
         PullRequest.installationId,
         PullRequest.repoFullName,
