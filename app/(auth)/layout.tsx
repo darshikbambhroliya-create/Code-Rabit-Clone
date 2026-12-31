@@ -31,13 +31,7 @@ const AuthLayout = async ({ children }: { children: React.ReactNode }) => {
       <header className="flex h-16 items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="overflow-hidden rounded-md border border-border bg-card shadow-xs">
-            <Image
-              src="/logo.png"
-              alt="MergeStamp"
-              width={28}
-              height={28}
-              className="shrink-0"
-            />
+            
           </div>
           <span className="text-sm font-semibold tracking-tight">
             MergeStamp
