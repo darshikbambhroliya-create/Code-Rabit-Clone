@@ -1,17 +1,16 @@
 import { inngest } from "@/app/inngest/client";
 import { prisma } from "@/utils/db";
-import { getPullRequestFiles } from "./pr-files";
+import {
+  getPullRequestFileContents,
+  getPullRequestFiles,
+} from "./pr-files";
 import { chunkPrFiles } from "./chunkcode";
 import { generateReviewFunction } from "../ai/generateReview";
 import { postPrComment } from "../ai/postPrComment";
 import { getUserByInstallationId } from "../github/action/installation";
 import { recordActivity } from "../history/server/log";
 import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
-import {
-  buildPrNameSpace,
-  saveChunksToPineCone,
-  searchPRcontext,
-} from "./vector";
+import { searchRepoContextByFile } from "./vector";
 
 export const ReviewPrRequest = inngest.createFunction(
   {
@@ -136,31 +135,38 @@ export const ReviewPrRequest = inngest.createFunction(
       });
       return { PullRequestId, status: "reviewed", reason: "no code to review" };
     }
-    const prNamespace = await buildPrNameSpace(
-      PullRequest.repoFullName,
-      PullRequest.prNumber
-    );
     const repoNamespace = buildRepoNamespace(PullRequest.repoFullName);
 
-    await step.run("save-vectors-to-pinecone", async () => {
-      await saveChunksToPineCone(prNamespace, chunks);
-    });
-
-    const changedFiles = Array.from(
+    const changedFilePaths = Array.from(
       new Set(chunks.map((chunk) => chunk.filePath))
     );
-    const searchQuery = `${PullRequest.title}\n${changedFiles.join("\n")}\n${chunks[0]?.text ?? ""}`;
+
+    const fullFileContents = await step.run(
+      "fetch-full-changed-files",
+      async () => {
+        try {
+          return await getPullRequestFileContents(
+            PullRequest.installationId,
+            PullRequest.repoFullName,
+            PullRequest.prNumber,
+            changedFilePaths
+          );
+        } catch {
+          return [];
+        }
+      }
+    );
 
     const repoContextSnippets = await step.run(
       "fetch-repo-context",
       async () => {
-        return searchPRcontext(repoNamespace, searchQuery);
+        return searchRepoContextByFile(
+          repoNamespace,
+          PullRequest.title,
+          chunks
+        );
       }
     );
-
-    const contextSnippets = await step.run("fetch-pr-context", async () => {
-      return searchPRcontext(prNamespace, searchQuery);
-    });
 
     const review = await step.run("generate-ai-comment", async () => {
       return generateReviewFunction({
@@ -168,8 +174,8 @@ export const ReviewPrRequest = inngest.createFunction(
         repoFullName: PullRequest.repoFullName,
         title: PullRequest.title,
         chunks,
-        contextSnippets,
         repoContextSnippets,
+        fullFileContents,
       });
     });
     await step.run("post-pr-comment", async () => {

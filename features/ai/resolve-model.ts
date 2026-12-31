@@ -15,8 +15,31 @@ import {
 const DEFAULT_MODEL = "google/gemma-4-31b-it:free";
 const DEFAULT_BASE_URL = AI_PROVIDERS.rapidrouter.baseURL;
 
+// Fast, cheap Finder models (same provider & BYOK key) used for Pass 1 on high/max depth
+const FAST_FINDER_MODELS: Record<AiProviderId, string> = {
+  rapidrouter: "google/gemini-2.5-flash",
+  anthropic: "claude-3-5-haiku-20241022",
+  google: "gemini-2.5-flash",
+  openai: "gpt-4.1-mini",
+};
+
+// Models that are already at or below the fast Finder tier (skip switching)
+const ALREADY_FAST_MODELS = new Set<string>([
+  "google/gemma-4-31b-it:free",
+  "google/gemini-2.5-flash",
+  "deepseek/deepseek-chat",
+  "anthropic/claude-3.5-haiku",
+  "claude-3-5-haiku-20241022",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gpt-4.1-mini",
+  "gpt-4.1-nano",
+]);
+
 export type ResolvedAiModel = {
   model: ReturnType<ReturnType<typeof createOpenAI>["chat"]>;
+  finderModel?: ReturnType<ReturnType<typeof createOpenAI>["chat"]>;
+  finderModelId?: string;
   label: string;
   modelId: string;
   isByok: boolean;
@@ -123,8 +146,17 @@ export async function resolveAiModel(userId?: string): Promise<ResolvedAiModel> 
       const baseURL = resolveBaseUrl(provider);
       const client = createOpenAI({ apiKey, baseURL });
 
+      const fastFinderId = FAST_FINDER_MODELS[provider];
+      const useSeparateFinder =
+        (thinkingPower === "high" || thinkingPower === "max") &&
+        fastFinderId &&
+        fastFinderId !== record.model &&
+        !ALREADY_FAST_MODELS.has(record.model);
+
       return {
         model: client.chat(record.model),
+        finderModel: useSeparateFinder ? client.chat(fastFinderId) : undefined,
+        finderModelId: useSeparateFinder ? fastFinderId : undefined,
         label: AI_PROVIDERS[provider].label,
         modelId: record.model,
         isByok: true,

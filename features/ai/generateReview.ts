@@ -11,6 +11,7 @@ type reviewInput = {
   chunks: CodeChunk[];
   contextSnippets?: string[];
   repoContextSnippets?: string[];
+  fullFileContents?: string[];
 };
 
 // Instructions that tell the AI *how* to review code and *what format* to return
@@ -73,6 +74,21 @@ Non-blocking, high-value improvements.
   - **Fix:** Minimal, runtime-correct fix (add a short code snippet if helpful).
 
 If the PR is clean, omit both Issues and Suggestions and clearly say it looks good to merge.`;
+const CRITIC_SYSTEM_PROMPT = `You are a senior staff engineer performing a final accuracy check on a draft pull request review.
+
+Your job is to verify and tighten the draft review against the actual code provided.
+
+## Verification Checklist
+1. **Remove false positives:** Drop any finding not clearly supported by changed lines in "PR diff" (use "Full changed files" and "Repo context" only to verify facts — do not report old bugs in unchanged code).
+2. **Verify every suggested fix:** Confirm each fix actually runs in that exact execution runtime (e.g., never allow \`document.createElement()\` in Node.js or \`process.env\` in plain browser JS) and matches the sink context (\`JSON.stringify()\` for JS embedding/object storage, HTML escaping for HTML markup, \`textContent\` for DOM text). Fix bad snippets or drop the claim.
+3. **Deduplicate without hiding distinct sinks:** Merge findings that share the exact same root cause and fix. Keep distinct attack vectors/sinks (e.g., \`innerHTML\` vs. \`document.write\`) clearly called out.
+4. **Tighten severity:** Keep real bugs, exploitable security flaws, data corruption, broken syntax, and runtime errors under \`### 🚨 Issues\`. Move defensive hardening (length limits, optional try/catch) to \`### ⚠️ Suggestions\`.
+5. **Preserve exact output format:**
+   - Start with 1–2 bold sentences summarizing what changed and overall risk.
+   - Only include non-empty sections among: \`### 🚨 Issues\`, \`### ⚠️ Suggestions\`, \`### ✅ What looks good\`.
+   - Use the exact bullet format with **Severity**, **Why**, and **Fix**.
+   - Return ONLY the final review markdown with no preamble or commentary about what you changed.`;
+
 // Extra instruction added based on the user's "Thinking Power" setting
 const DEPTH_RULES: Record<ThinkingPower, string> = {
   low: "Review depth: Fast triage. Report only obvious bugs or security flaws (max 3 findings).",
@@ -109,6 +125,12 @@ export async function generateReviewFunction(input: reviewInput) {
     );
   }
 
+  if (input.fullFileContents && input.fullFileContents.length > 0) {
+    promptParts.push(
+      `## Full changed files (context only for tracing data flow & runtime — report bugs only on lines changed in "PR diff")\n${input.fullFileContents.join("\n\n---\n\n")}`
+    );
+  }
+
   if (input.repoContextSnippets && input.repoContextSnippets.length > 0) {
     promptParts.push(
       `## Repo context (unchanged reference code)\n${input.repoContextSnippets.join("\n\n---\n\n")}`
@@ -124,23 +146,68 @@ export async function generateReviewFunction(input: reviewInput) {
   promptParts.push(`## PR diff\n${diffText}`);
   promptParts.push("Review the PR diff above using the exact output format.");
 
-  // Step 6: Call the AI model and return the generated markdown review
-  try {
-    const result = await generateText({
-      model: resolved.model,
-      system: systemPrompt,
-      prompt: promptParts.join("\n\n"),
-      // Only OpenAI reasoning models (o1/o3/o4) accept reasoningEffort
-      ...(resolved.reasoningEffort
-        ? {
-            providerOptions: {
-              openai: { reasoningEffort: resolved.reasoningEffort },
-            },
-          }
-        : {}),
-    });
+  // Step 6: Call the AI model (and run a self-check critic pass on high/max depth)
+  const providerOptions = resolved.reasoningEffort
+    ? {
+        openai: { reasoningEffort: resolved.reasoningEffort },
+      }
+    : undefined;
 
-    return result.text;
+  const userPrompt = promptParts.join("\n\n");
+  const isDeepReview =
+    resolved.thinkingPower === "high" || resolved.thinkingPower === "max";
+
+  try {
+    // Pass 1 (Finder): on high/max depth, use the faster/cheaper same-provider model when available
+    let draftReview: string;
+    if (isDeepReview && resolved.finderModel) {
+      try {
+        const draftResult = await generateText({
+          model: resolved.finderModel,
+          system: systemPrompt,
+          prompt: userPrompt,
+        });
+        draftReview = draftResult.text;
+      } catch {
+        // Fallback to the user's selected model if the fast Finder model is unavailable
+        const draftResult = await generateText({
+          model: resolved.model,
+          system: systemPrompt,
+          prompt: userPrompt,
+          ...(providerOptions ? { providerOptions } : {}),
+        });
+        draftReview = draftResult.text;
+      }
+    } else {
+      const draftResult = await generateText({
+        model: resolved.model,
+        system: systemPrompt,
+        prompt: userPrompt,
+        ...(providerOptions ? { providerOptions } : {}),
+      });
+      draftReview = draftResult.text;
+    }
+
+    const shouldRunCritic = isDeepReview && draftReview.trim().length > 0;
+
+    if (!shouldRunCritic) {
+      return draftReview;
+    }
+
+    // Pass 2 (Critic): always use the user's strongest selected model to verify findings & fixes
+    try {
+      const criticResult = await generateText({
+        model: resolved.model,
+        system: CRITIC_SYSTEM_PROMPT,
+        prompt: `${userPrompt}\n\n---\n\n## Draft Review to Verify\n${draftReview}\n\nReturn only the verified, final review markdown.`,
+        ...(providerOptions ? { providerOptions } : {}),
+      });
+
+      return criticResult.text.trim() || draftReview;
+    } catch {
+      // Never lose a valid Pass 1 review if Pass 2 hits a transient error
+      return draftReview;
+    }
   } catch (error) {
     // Show a helpful message if the user's own API key failed
     if (resolved.isByok) {

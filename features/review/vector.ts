@@ -2,6 +2,9 @@ import { getPineconeIndex } from "@/utils/pinecone";
 import { CodeChunk } from "./types/review";
 
 const CONTEXT_RESULT = 10;
+const PER_FILE_TOP_K = 4;
+const MAX_SEARCH_FILES = 8;
+const MAX_CONTEXT_SNIPPETS = 12;
 const PINECONE_BATCH_SIZE = 96;
 const MAX_QUERY_LENGTH = 2000;
 
@@ -32,7 +35,11 @@ export async function saveChunksToPineCone(
   }
 }
 
-export async function searchPRcontext(namespace: string, query: string) {
+export async function searchPRcontext(
+  namespace: string,
+  query: string,
+  topK = CONTEXT_RESULT
+) {
   const trimmedQuery = query.trim().slice(0, MAX_QUERY_LENGTH);
 
   if (!trimmedQuery) {
@@ -50,7 +57,7 @@ export async function searchPRcontext(namespace: string, query: string) {
           query: trimmedQuery,
         },
       ],
-      topK: CONTEXT_RESULT,
+      topK,
       includeFields: ["chunk_text", "filePath"],
     });
 
@@ -79,6 +86,60 @@ export async function searchPRcontext(namespace: string, query: string) {
 
     throw error;
   }
+}
+
+export async function searchRepoContextByFile(
+  namespace: string,
+  prTitle: string,
+  chunks: CodeChunk[]
+) {
+  const firstChunkByFile = new Map<string, string>();
+
+  for (const chunk of chunks) {
+    if (!firstChunkByFile.has(chunk.filePath)) {
+      firstChunkByFile.set(chunk.filePath, chunk.text);
+    }
+
+    if (firstChunkByFile.size >= MAX_SEARCH_FILES) {
+      break;
+    }
+  }
+
+  if (firstChunkByFile.size === 0) {
+    return [];
+  }
+
+  const fileQueries = Array.from(firstChunkByFile.entries()).map(
+    ([filePath, text]) => `${prTitle}\n${filePath}\n${text}`
+  );
+
+  const resultsPerFile = await Promise.all(
+    fileQueries.map((query) =>
+      searchPRcontext(namespace, query, PER_FILE_TOP_K)
+    )
+  );
+
+  // Interleave round-robin so every changed file gets fair context, and deduplicate
+  const seen = new Set<string>();
+  const merged: string[] = [];
+
+  for (let rank = 0; rank < PER_FILE_TOP_K; rank++) {
+    for (const fileSnippets of resultsPerFile) {
+      const snippet = fileSnippets[rank];
+      if (!snippet || seen.has(snippet)) {
+        continue;
+      }
+
+      seen.add(snippet);
+      merged.push(snippet);
+
+      if (merged.length >= MAX_CONTEXT_SNIPPETS) {
+        return merged;
+      }
+    }
+  }
+
+  return merged;
 }
 
 export async function deletePrNamespace(namespace: string) {

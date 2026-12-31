@@ -88,7 +88,11 @@ function buildChunkId(filePath: string, part: number) {
   return `codebase--${filePath}--part-${part}`;
 }
 
-function isSkippedFile(path: string, size?: number) {
+function buildFileChunkPrefix(filePath: string) {
+  return `codebase--${filePath}--part-`;
+}
+
+export function isSkippedFile(path: string, size?: number) {
   if (size && size > MAX_FILE_SIZE) {
     return true;
   }
@@ -131,6 +135,138 @@ function chunkCode(filePath: string, content: string): CodeChunk[] {
   }
 
   return chunks;
+}
+
+async function getLatestCommitSha(
+  installationId: number,
+  repoFullName: string,
+  branch: string
+): Promise<string> {
+  const app = getGithubApp();
+  const octokit = await app.getInstallationOctokit(installationId);
+  const [owner, repo] = repoFullName.split("/");
+
+  const { data } = await octokit.request(
+    "GET /repos/{owner}/{repo}/commits/{ref}",
+    {
+      owner,
+      repo,
+      ref: branch,
+    }
+  );
+
+  return data.sha;
+}
+
+type IncrementalSyncPlan = {
+  filesToUpsert: RepoFile[];
+  filesToDelete: string[];
+};
+
+async function getIncrementalSyncPlan(
+  installationId: number,
+  repoFullName: string,
+  baseSha: string,
+  headSha: string
+): Promise<IncrementalSyncPlan | null> {
+  const app = getGithubApp();
+  const octokit = await app.getInstallationOctokit(installationId);
+  const [owner, repo] = repoFullName.split("/");
+
+  try {
+    const { data } = await octokit.request(
+      "GET /repos/{owner}/{repo}/compare/{basehead}",
+      {
+        owner,
+        repo,
+        basehead: `${baseSha}...${headSha}`,
+      }
+    );
+
+    // Force-push / diverged history or GitHub's ~300-file compare cap → do a full sync
+    if (
+      data.status === "diverged" ||
+      !data.files ||
+      data.files.length >= 250
+    ) {
+      return null;
+    }
+
+    const filesToUpsert: RepoFile[] = [];
+    const filesToDelete = new Set<string>();
+
+    for (const file of data.files) {
+      if (file.status === "removed") {
+        filesToDelete.add(file.filename);
+        continue;
+      }
+
+      if (file.status === "renamed" && file.previous_filename) {
+        filesToDelete.add(file.previous_filename);
+      }
+
+      if (isAllowedFile(file.filename) && file.sha) {
+        // Delete existing chunks for this file too so shrinking a file leaves no stale parts
+        filesToDelete.add(file.filename);
+        filesToUpsert.push({ path: file.filename, sha: file.sha });
+      }
+    }
+
+    return {
+      filesToUpsert,
+      filesToDelete: Array.from(filesToDelete),
+    };
+  } catch {
+    // Missing base commit (e.g. force-push) or transient compare error → full sync
+    return null;
+  }
+}
+
+async function deleteFileChunksFromPinecone(
+  namespace: string,
+  filePaths: string[]
+) {
+  if (filePaths.length === 0) {
+    return;
+  }
+
+  const index = getPineconeIndex(namespace);
+
+  for (const filePath of filePaths) {
+    const prefix = buildFileChunkPrefix(filePath);
+    const idsToDelete: string[] = [];
+    let paginationToken: string | undefined;
+
+    try {
+      do {
+        const page = await index.documents.list({
+          prefix,
+          limit: 100,
+          paginationToken,
+        });
+
+        for (const doc of page.documents ?? []) {
+          if (doc._id) {
+            idsToDelete.push(doc._id);
+          }
+        }
+
+        paginationToken = page.pagination?.next;
+      } while (paginationToken);
+
+      if (idsToDelete.length > 0) {
+        await index.documents.delete({ ids: idsToDelete });
+      }
+    } catch (error) {
+      const status =
+        error && typeof error === "object" && "status" in error
+          ? error.status
+          : undefined;
+      if (status !== 404) {
+        throw error;
+      }
+    }
+  }
 }
 
 async function getRepoFiles(
@@ -340,37 +476,102 @@ export const RepoSyncFunction = inngest.createFunction(
 
     const namespace = buildRepoNamespace(repoSync.repoFullName);
 
-    const allowedFiles = await step.run("fetch-repo-files", async () => {
-      return getRepoFiles(
+    const headSha = await step.run("fetch-head-sha", async () => {
+      return getLatestCommitSha(
         repoSync.installationId,
         repoSync.repoFullName,
         repoSync.branch
       );
     });
 
-    // Overwrite entire namespace and reset chunkCount immediately so failed mid-syncs don't hold phantom quota
-    await step.run("clear-namespace", async () => {
-      const index = getPineconeIndex(namespace);
-
-      try {
-        await index.documents.delete({ deleteAll: true });
-      } catch (error) {
-        const status =
-          error && typeof error === "object" && "status" in error
-            ? error.status
-            : undefined;
-        if (status !== 404) {
-          throw error;
-        }
-      }
-
-      await prisma.repoSync.update({
-        where: { id: repoSyncId },
-        data: { chunkCount: 0 },
+    // If the branch hasn't moved since the last completed sync, skip re-indexing
+    if (repoSync.lastSyncedSha && repoSync.lastSyncedSha === headSha) {
+      await step.run("mark-up-to-date", async () => {
+        await prisma.repoSync.update({
+          where: { id: repoSyncId },
+          data: {
+            status: "synced",
+            syncedAt: new Date(),
+          },
+        });
+        const userId = await getUserByInstallationId(repoSync.installationId);
+        await recordActivity({
+          userId,
+          installationId: repoSync.installationId,
+          category: "sync",
+          action: "synced",
+          status: "success",
+          target: repoSync.repoFullName,
+          summary: `Already up to date on branch ${repoSync.branch}.`,
+        });
       });
-    });
 
-    let chunkCount = 0;
+      return {
+        repoSyncId,
+        namespace,
+        mode: "noop",
+        fileCount: 0,
+        chunkCount: repoSync.chunkCount,
+        status: "synced",
+      };
+    }
+
+    const incrementalPlan = repoSync.lastSyncedSha
+      ? await step.run("compute-incremental-diff", async () => {
+          return getIncrementalSyncPlan(
+            repoSync.installationId,
+            repoSync.repoFullName,
+            repoSync.lastSyncedSha!,
+            headSha
+          );
+        })
+      : null;
+
+    const isIncremental = incrementalPlan !== null;
+    let allowedFiles: RepoFile[];
+
+    if (isIncremental) {
+      allowedFiles = incrementalPlan.filesToUpsert;
+
+      await step.run("delete-stale-file-chunks", async () => {
+        await deleteFileChunksFromPinecone(
+          namespace,
+          incrementalPlan.filesToDelete
+        );
+      });
+    } else {
+      allowedFiles = await step.run("fetch-repo-files", async () => {
+        return getRepoFiles(
+          repoSync.installationId,
+          repoSync.repoFullName,
+          repoSync.branch
+        );
+      });
+
+      // Full sync: clear namespace and reset chunkCount so failed mid-syncs don't hold phantom quota
+      await step.run("clear-namespace", async () => {
+        const index = getPineconeIndex(namespace);
+
+        try {
+          await index.documents.delete({ deleteAll: true });
+        } catch (error) {
+          const status =
+            error && typeof error === "object" && "status" in error
+              ? error.status
+              : undefined;
+          if (status !== 404) {
+            throw error;
+          }
+        }
+
+        await prisma.repoSync.update({
+          where: { id: repoSyncId },
+          data: { chunkCount: 0 },
+        });
+      });
+    }
+
+    let upsertedChunkCount = 0;
 
     for (let start = 0; start < allowedFiles.length; start += FILE_BATCH_SIZE) {
       const batch = allowedFiles.slice(start, start + FILE_BATCH_SIZE);
@@ -419,7 +620,7 @@ export const RepoSyncFunction = inngest.createFunction(
         }
       );
 
-      chunkCount += savedCount;
+      upsertedChunkCount += savedCount;
     }
 
     await step.run("mark-synced", async () => {
@@ -427,11 +628,16 @@ export const RepoSyncFunction = inngest.createFunction(
         where: { id: repoSyncId },
         data: {
           status: "synced",
-          chunkCount,
+          lastSyncedSha: headSha,
           syncedAt: new Date(),
+          ...(isIncremental ? {} : { chunkCount: upsertedChunkCount }),
         },
       });
       const userId = await getUserByInstallationId(repoSync.installationId);
+      const summary = isIncremental
+        ? `Incremental sync on ${repoSync.branch}: updated ${allowedFiles.length} files, removed ${incrementalPlan.filesToDelete.length} stale entries.`
+        : `Synced ${allowedFiles.length} files on branch ${repoSync.branch}.`;
+
       await recordActivity({
         userId,
         installationId: repoSync.installationId,
@@ -439,15 +645,16 @@ export const RepoSyncFunction = inngest.createFunction(
         action: "synced",
         status: "success",
         target: repoSync.repoFullName,
-        summary: `Synced ${allowedFiles.length} files on branch ${repoSync.branch}.`,
+        summary,
       });
     });
 
     return {
       repoSyncId,
       namespace,
+      mode: isIncremental ? "incremental" : "full",
       fileCount: allowedFiles.length,
-      chunkCount,
+      chunkCount: isIncremental ? repoSync.chunkCount : upsertedChunkCount,
       status: "synced",
     };
   }
