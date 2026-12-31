@@ -1,7 +1,12 @@
-import { generateText } from "ai";
+import { generateText, Output } from "ai";
 import { CodeChunk } from "../review/types/review";
 import type { ThinkingPower } from "./providers";
-import { resolveAiModel } from "./resolve-model";
+import {
+  formatStructuredReviewMarkdown,
+  StructuredReviewSchema,
+  type StructuredReview,
+} from "./review-schema";
+import { resolveAiModel, type ResolvedAiModel } from "./resolve-model";
 
 // Input passed from the Inngest worker when a PR is reviewed
 type reviewInput = {
@@ -41,6 +46,7 @@ Catch real bugs, security risks, broken contracts, and reliability/performance i
 - Ensure the suggested fix actually runs in that exact runtime (e.g., never suggest \`document.createElement()\` inside a Node.js script).
 - Ensure the fix matches the sink context (e.g., use \`JSON.stringify()\` for JS embedding, HTML escaping for HTML markup, \`textContent\` for browser DOM writes).
 - Ensure the fix is minimal and does not break surrounding syntax.
+- For authentication/lookup failures, fail closed (throw an error or return \`null\`) — never suggest fake fallback identities like \`'defaultId'\` or \`'guest'\`.
 
 ## What to Check (in priority order)
 1. Correctness & logic bugs
@@ -97,6 +103,45 @@ const DEPTH_RULES: Record<ThinkingPower, string> = {
   high: "Review depth: Thorough. Check edge cases, error handling, async bugs, performance, and cross-file contracts.",
   max: "Review depth: Exhaustive. Trace changed code paths end-to-end against repo context for subtle bugs, auth gaps, and scaling risks. Still no nitpicks.",
 };
+
+async function generateStructuredOrText(params: {
+  model: ResolvedAiModel["model"];
+  system: string;
+  prompt: string;
+  providerOptions?: { openai: { reasoningEffort: "low" | "medium" | "high" } };
+}): Promise<{ markdown: string; structured?: StructuredReview }> {
+  try {
+    const result = await generateText({
+      model: params.model,
+      system: params.system,
+      prompt: params.prompt,
+      output: Output.object({ schema: StructuredReviewSchema }),
+      ...(params.providerOptions
+        ? { providerOptions: params.providerOptions }
+        : {}),
+    });
+
+    if (result.output) {
+      return {
+        markdown: formatStructuredReviewMarkdown(result.output),
+        structured: result.output,
+      };
+    }
+  } catch {
+    // Some free/BYOK models don't support strict JSON schema output — fall back to plain text
+  }
+
+  const fallback = await generateText({
+    model: params.model,
+    system: params.system,
+    prompt: params.prompt,
+    ...(params.providerOptions
+      ? { providerOptions: params.providerOptions }
+      : {}),
+  });
+
+  return { markdown: fallback.text };
+}
 
 export async function generateReviewFunction(input: reviewInput) {
   // Step 1: Pick which AI model and API key to use (user's BYOK key or platform default)
@@ -158,55 +203,57 @@ export async function generateReviewFunction(input: reviewInput) {
     resolved.thinkingPower === "high" || resolved.thinkingPower === "max";
 
   try {
-    // Pass 1 (Finder): on high/max depth, use the faster/cheaper same-provider model when available
-    let draftReview: string;
+    // Pass 1 (Finder): try structured JSON output first, with plain-text fallback
+    let draft: { markdown: string; structured?: StructuredReview };
+
     if (isDeepReview && resolved.finderModel) {
       try {
-        const draftResult = await generateText({
+        draft = await generateStructuredOrText({
           model: resolved.finderModel,
           system: systemPrompt,
           prompt: userPrompt,
         });
-        draftReview = draftResult.text;
       } catch {
         // Fallback to the user's selected model if the fast Finder model is unavailable
-        const draftResult = await generateText({
+        draft = await generateStructuredOrText({
           model: resolved.model,
           system: systemPrompt,
           prompt: userPrompt,
-          ...(providerOptions ? { providerOptions } : {}),
+          providerOptions,
         });
-        draftReview = draftResult.text;
       }
     } else {
-      const draftResult = await generateText({
+      draft = await generateStructuredOrText({
         model: resolved.model,
         system: systemPrompt,
         prompt: userPrompt,
-        ...(providerOptions ? { providerOptions } : {}),
+        providerOptions,
       });
-      draftReview = draftResult.text;
     }
 
-    const shouldRunCritic = isDeepReview && draftReview.trim().length > 0;
+    const shouldRunCritic = isDeepReview && draft.markdown.trim().length > 0;
 
     if (!shouldRunCritic) {
-      return draftReview;
+      return draft.markdown;
     }
 
     // Pass 2 (Critic): always use the user's strongest selected model to verify findings & fixes
+    const draftPayload = draft.structured
+      ? JSON.stringify(draft.structured, null, 2)
+      : draft.markdown;
+
     try {
-      const criticResult = await generateText({
+      const verified = await generateStructuredOrText({
         model: resolved.model,
         system: CRITIC_SYSTEM_PROMPT,
-        prompt: `${userPrompt}\n\n---\n\n## Draft Review to Verify\n${draftReview}\n\nReturn only the verified, final review markdown.`,
-        ...(providerOptions ? { providerOptions } : {}),
+        prompt: `${userPrompt}\n\n---\n\n## Draft Review to Verify\n${draftPayload}\n\nReturn the verified, final review.`,
+        providerOptions,
       });
 
-      return criticResult.text.trim() || draftReview;
+      return verified.markdown.trim() || draft.markdown;
     } catch {
       // Never lose a valid Pass 1 review if Pass 2 hits a transient error
-      return draftReview;
+      return draft.markdown;
     }
   } catch (error) {
     // Show a helpful message if the user's own API key failed
