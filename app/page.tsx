@@ -258,57 +258,93 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Bento Row 2: 3-Step Onboarding Trio */}
-        <section
-          id="how-it-works"
-          className="grid gap-4 sm:gap-5 md:grid-cols-3"
-        >
+        {/* Bento Row 2: 4-Step How It Works */}
+        <section id="how-it-works" className="pt-2">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                How it works
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight">
+                Start reviewing in 4 simple steps
+              </h2>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              Takes about 2 minutes to set up
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {/* Step 01 */}
           <div className="relative flex min-h-[168px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-6 shadow-xs">
-            <ToriiGitMark className="absolute right-4 bottom-3 w-[74px] text-foreground/85" />
-            <span className="font-mono text-xs font-medium text-muted-foreground">
+            <ToriiGitMark className="absolute right-3 bottom-2 w-[62px] text-foreground/80" />
+            <span className="font-mono text-xs font-medium text-primary">
               01
             </span>
-            <div className="max-w-[70%] pt-4">
-              <h2 className="text-lg font-semibold tracking-tight">
+            <div className="max-w-[78%] pt-4">
+              <h2 className="text-base font-semibold tracking-tight">
                 Connect GitHub App
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                One-click installation for your personal or organization repos.
+                Sign in with GitHub and install the app on your personal or org
+                repos.
               </p>
             </div>
           </div>
 
           {/* Step 02 */}
-          <div className="relative isolate flex min-h-[168px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-6 shadow-xs">
-            <div className="bg-seigaiha pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 opacity-75" />
-            <span className="font-mono text-xs font-medium text-muted-foreground">
+          <div className="relative flex min-h-[168px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-6 shadow-xs">
+            <HankoStamp
+              char="鍵"
+              className="absolute right-4 top-4 size-7 text-xs opacity-80"
+            />
+            <span className="font-mono text-xs font-medium text-primary">
               02
             </span>
-            <div className="pb-6 pt-4">
-              <h2 className="text-lg font-semibold tracking-tight">
-                Sync repository
+            <div className="pt-4">
+              <h2 className="text-base font-semibold tracking-tight">
+                Add your AI key
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                Map your architecture so every review sees real surrounding code.
+                Bring your own encrypted key from OpenAI, Claude, Gemini, or
+                RapidRouter.
               </p>
             </div>
           </div>
 
           {/* Step 03 */}
-          <div className="relative flex min-h-[168px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-6 shadow-xs">
-            <SakuraCorner className="absolute top-1 right-1 w-[96px] text-foreground" />
-            <span className="font-mono text-xs font-medium text-muted-foreground">
+          <div className="relative isolate flex min-h-[168px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-6 shadow-xs">
+            <div className="bg-seigaiha pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 opacity-70" />
+            <span className="font-mono text-xs font-medium text-primary">
               03
             </span>
-            <div className="max-w-[78%] pt-4">
-              <h2 className="text-lg font-semibold tracking-tight">
-                Automated AI review
+            <div className="pb-4 pt-4">
+              <h2 className="text-base font-semibold tracking-tight">
+                Sync repository
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                Structured feedback posted automatically on every pull request.
+                Indexes your codebase once and re-syncs only changed files next
+                time.
               </p>
             </div>
+          </div>
+
+          {/* Step 04 */}
+          <div className="relative flex min-h-[168px] flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card p-6 shadow-xs">
+            <SakuraCorner className="absolute top-1 right-1 w-[82px] text-foreground" />
+            <span className="font-mono text-xs font-medium text-primary">
+              04
+            </span>
+            <div className="max-w-[82%] pt-4">
+              <h2 className="text-base font-semibold tracking-tight">
+                Open a Pull Request
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                Gets an instant 👀 reaction, live comment, and verified AI
+                review.
+              </p>
+            </div>
+          </div>
           </div>
         </section>
 
