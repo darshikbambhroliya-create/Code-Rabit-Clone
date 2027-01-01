@@ -1,5 +1,9 @@
 import { cacheLife } from "next/cache";
 import { getGithubApp } from "@/features/github/utils/github-app";
+import {
+  FREE_MAX_MONTHLY_REVIEWS,
+  getMonthlyReviewUsage,
+} from "@/features/repo-sync/server/quota";
 import { prisma } from "@/utils/db";
 
 export type RecentPrItem = {
@@ -32,6 +36,8 @@ export type DashboardStats = {
   totalChunks: number;
   totalPrs: number;
   reviewedPrs: number;
+  monthlyReviewsUsed: number;
+  monthlyReviewLimit: number;
   activePrs: number;
   failedPrs: number;
   recentPrs: RecentPrItem[];
@@ -46,6 +52,8 @@ const EMPTY_STATS: DashboardStats = {
   totalChunks: 0,
   totalPrs: 0,
   reviewedPrs: 0,
+  monthlyReviewsUsed: 0,
+  monthlyReviewLimit: FREE_MAX_MONTHLY_REVIEWS,
   activePrs: 0,
   failedPrs: 0,
   recentPrs: [],
@@ -99,17 +107,24 @@ export async function getSettingsUsage(installationId: number | null) {
   cacheLife("seconds");
 
   if (!installationId) {
-    return { syncedRepos: 0, totalPrs: 0, reviewedPrs: 0 };
+    return {
+      syncedRepos: 0,
+      totalPrs: 0,
+      reviewedPrs: 0,
+      monthlyReviewsUsed: 0,
+      monthlyReviewLimit: FREE_MAX_MONTHLY_REVIEWS,
+    };
   }
 
-  // 2 lightweight queries instead of 3 separate count() calls
-  const [syncedRepos, prGroups] = await Promise.all([
+  // Lightweight cached queries for Settings usage snapshot
+  const [syncedRepos, prGroups, monthlyUsage] = await Promise.all([
     prisma.repoSync.count({ where: { installationId, status: "synced" } }),
     prisma.pull_request.groupBy({
       by: ["Status"],
       where: { installationId },
       _count: { _all: true },
     }),
+    getMonthlyReviewUsage(installationId),
   ]);
 
   let totalPrs = 0;
@@ -121,15 +136,21 @@ export async function getSettingsUsage(installationId: number | null) {
     }
   }
 
-  return { syncedRepos, totalPrs, reviewedPrs };
+  return {
+    syncedRepos,
+    totalPrs,
+    reviewedPrs,
+    monthlyReviewsUsed: monthlyUsage.used,
+    monthlyReviewLimit: monthlyUsage.limit,
+  };
 }
 
 async function getDashboardDbStats(installationId: number) {
   "use cache";
   cacheLife("seconds");
 
-  // 4 lightweight queries instead of 7 separate count/findMany calls
-  const [repoGroups, prGroups, recentPrRows, recentSyncRows] =
+  // Lightweight parallel queries for Dashboard Overview
+  const [repoGroups, prGroups, recentPrRows, recentSyncRows, monthlyUsage] =
     await Promise.all([
       prisma.repoSync.groupBy({
         by: ["status"],
@@ -170,6 +191,7 @@ async function getDashboardDbStats(installationId: number) {
           updatedAt: true,
         },
       }),
+      getMonthlyReviewUsage(installationId),
     ]);
 
   let syncedRepos = 0;
@@ -194,6 +216,8 @@ async function getDashboardDbStats(installationId: number) {
     syncedRepos,
     syncingRepos,
     failedRepos,
+    monthlyReviewsUsed: monthlyUsage.used,
+    monthlyReviewLimit: monthlyUsage.limit,
     activePrs,
     failedPrs,
     recentPrs: recentPrRows.map((row) => ({

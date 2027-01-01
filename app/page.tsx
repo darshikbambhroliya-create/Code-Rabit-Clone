@@ -5,13 +5,13 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   Database,
   GitBranch,
-  GitMerge,
   GitPullRequest,
   KeyRound,
-  ShieldCheck,
-  Workflow,
+  RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import {
   HankoStamp,
@@ -44,40 +44,40 @@ const providers = ["OpenAI", "Claude", "Gemini", "RapidRouter"];
 
 const features = [
   {
-    icon: Database,
-    title: "Full-codebase RAG",
+    icon: RefreshCw,
+    title: "Incremental repo sync",
     description:
-      "Chunks and indexes your repository into isolated namespaces so reviews understand surrounding types and callers.",
+      "Tracks the last synced commit SHA and updates only changed files in Pinecone — skipping unchanged branches with zero wasted writes.",
   },
   {
-    icon: Workflow,
-    title: "Durable Inngest pipelines",
+    icon: Database,
+    title: "Per-file RAG & full-file tracing",
     description:
-      "Syncs and reviews run in retry-safe background steps with live polling, cancellation, and instant toasts.",
+      "Searches Pinecone per changed file in parallel and includes full file context so the AI traces data flow from source to sink.",
+  },
+  {
+    icon: Sparkles,
+    title: "Fast Finder + Strong Critic",
+    description:
+      "On High/Max depth, a fast model drafts findings and your strongest model verifies fixes, runtime compatibility, and severity.",
   },
   {
     icon: GitPullRequest,
-    title: "Automated PR comments",
+    title: "Structured output & live stamp",
     description:
-      "GitHub webhooks trigger reviews on opened, updated, and reopened PRs and post structured feedback right on GitHub.",
+      "Zod-validated reviews render clean code blocks and update a single MergeStamp 印 PR comment in-place with an instant 👀 reaction.",
   },
   {
-    icon: GitMerge,
-    title: "Merge & audit tracking",
+    icon: Clock,
+    title: "Permanent review history",
     description:
-      "See live merge status, who merged each PR, and catch changes merged before an AI review completed.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Direct PR controls",
-    description:
-      "Close or reopen pull requests straight from your dashboard with safe handling for deleted branches.",
+      "Append-only history preserves your AI-reviewed PRs and summaries even after a repository is removed to free a sync slot.",
   },
   {
     icon: KeyRound,
     title: "Bring your own AI key",
     description:
-      "Use encrypted keys from RapidRouter, Anthropic, Google Gemini, or OpenAI — switch models and thinking power anytime.",
+      "Use AES-256-GCM encrypted keys from RapidRouter, Anthropic, Google Gemini, or OpenAI — switch models and depth anytime.",
   },
 ];
 
@@ -130,6 +130,12 @@ export default function HomePage() {
             >
               Features
             </a>
+            <a
+              href="#plans"
+              className="transition-colors hover:text-foreground"
+            >
+              Plans
+            </a>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -159,7 +165,7 @@ export default function HomePage() {
             <div className="relative z-10 max-w-xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/85 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur-xs">
                 <span className="size-1.5 rounded-full bg-primary" />
-                Context-aware AI pull request reviews
+                Two-pass, structured AI PR reviews
               </div>
 
               <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-5xl sm:leading-[1.08]">
@@ -169,8 +175,8 @@ export default function HomePage() {
                     words={[
                       "full repo context",
                       "zero noise",
-                      "real bug checks",
-                      "instant feedback",
+                      "verified fixes",
+                      "structured output",
                     ]}
                     duration={2800}
                     className="px-0 text-primary"
@@ -179,8 +185,8 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Connect your GitHub App, sync your repositories, and get
-                structured AI feedback tailored to your real codebase.
+                Connect your GitHub App, sync incrementally, and get verified AI
+                reviews stamped directly on every pull request.
               </p>
             </div>
 
@@ -210,11 +216,12 @@ export default function HomePage() {
           {/* Code Diff Preview Bento Card */}
           <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-foreground/20 bg-card shadow-xs lg:col-span-4">
             <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-3">
-              <span className="rounded-md border border-foreground/25 bg-background px-2.5 py-0.5 text-[11px] font-semibold">
-                AI Summary
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-foreground/25 bg-background px-2.5 py-0.5 text-[11px] font-semibold">
+                <HankoStamp char="印" className="size-4 text-[9px]" />
+                MergeStamp
               </span>
               <span className="font-mono text-[11px] text-muted-foreground">
-                PR #42 · repos.ts
+                👀 PR #42 · updated in-place
               </span>
             </div>
 
@@ -419,6 +426,82 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Bento Row 5: Plans & Usage Limits */}
+        <section id="plans" className="pt-4">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                Plans
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight">
+                Simple BYOK pricing
+              </h2>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              Bring your own API key — no token markup
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-foreground/20 bg-card p-6 shadow-xs sm:p-7">
+            <div className="grid gap-6 md:grid-cols-12 md:items-center">
+              <div className="md:col-span-4">
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-lg font-semibold tracking-tight">Free</h3>
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    Available now
+                  </span>
+                </div>
+                <p className="mt-2 text-4xl font-bold tracking-tight">
+                  $0
+                  <span className="ml-1.5 text-sm font-normal text-muted-foreground">
+                    / month
+                  </span>
+                </p>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Bring your own API key — no token markup.
+                </p>
+              </div>
+
+              <ul className="grid gap-2.5 text-xs text-muted-foreground sm:grid-cols-2 md:col-span-5">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                  <span>
+                    <strong className="text-foreground">2</strong> synced
+                    repositories
+                  </span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                  <span>
+                    <strong className="text-foreground">20</strong> AI PR
+                    reviews / rolling 30 days
+                  </span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                  <span>Incremental sync &amp; structured output</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                  <span>Encrypted BYOK key &amp; review history</span>
+                </li>
+              </ul>
+
+              <div className="md:col-span-3 md:flex md:justify-end">
+                <Button
+                  size="default"
+                  nativeButton={false}
+                  render={<Link href="/sign-in" />}
+                  className="w-full gap-2 md:w-auto"
+                >
+                  Start free
+                  <ArrowRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Bottom CTA Bento Card */}
         <section className="pt-2">
           <div className="relative isolate overflow-hidden rounded-xl border border-foreground/20 bg-gradient-to-br from-primary/10 via-card to-brand-gold/10 p-8 text-center sm:p-12">
@@ -492,6 +575,12 @@ export default function HomePage() {
               className="transition-colors hover:text-foreground"
             >
               Pull Requests
+            </Link>
+            <Link
+              href="/dashboard/history"
+              className="transition-colors hover:text-foreground"
+            >
+              History
             </Link>
             <Link
               href="/dashboard/settings"

@@ -77,6 +77,12 @@ async function DashboardContent() {
     100,
     Math.round((stats.syncedRepos / FREE_MAX_REPOS) * 100)
   );
+  const reviewPercent = Math.min(
+    100,
+    Math.round((stats.monthlyReviewsUsed / stats.monthlyReviewLimit) * 100)
+  );
+  const isReviewLimitReached =
+    stats.monthlyReviewsUsed >= stats.monthlyReviewLimit;
 
   return (
     <div className="space-y-4 pt-6 sm:space-y-5">
@@ -204,6 +210,41 @@ async function DashboardContent() {
                 {stats.syncingRepos > 0
                   ? `${stats.syncingRepos} currently syncing`
                   : "Ready for AI reviews"}
+              </p>
+            </div>
+          </CardSpotlight>
+
+          <CardSpotlight
+            className={cn(
+              "flex flex-col justify-between p-5",
+              isReviewLimitReached && "border-amber-500/45"
+            )}
+          >
+            <p className="text-xs font-medium text-muted-foreground">
+              PR Reviews (30 days)
+            </p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
+              {stats.monthlyReviewsUsed}
+              <span className="ml-1.5 text-lg font-normal text-muted-foreground">
+                / {stats.monthlyReviewLimit}
+              </span>
+            </p>
+            <div className="mt-3 space-y-2">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    isReviewLimitReached
+                      ? "bg-amber-500"
+                      : "bg-gradient-to-r from-primary to-brand-gold"
+                  )}
+                  style={{ width: `${reviewPercent}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isReviewLimitReached
+                  ? "Limit reached · rolling 30-day window"
+                  : `${stats.monthlyReviewLimit - stats.monthlyReviewsUsed} left · rolling 30-day window`}
               </p>
             </div>
           </CardSpotlight>

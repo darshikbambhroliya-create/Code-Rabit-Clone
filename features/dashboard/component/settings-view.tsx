@@ -58,6 +58,8 @@ type SettingsViewProps = {
     syncedRepos: number;
     totalPrs: number;
     reviewedPrs: number;
+    monthlyReviewsUsed: number;
+    monthlyReviewLimit: number;
   };
 };
 
@@ -333,7 +335,7 @@ export function SettingsView({
         </CardHeader>
 
         <CardContent>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <FolderGit2 className="size-3.5 text-primary" />
@@ -341,6 +343,44 @@ export function SettingsView({
               </div>
               <p className="mt-2 text-2xl font-semibold tabular-nums">
                 {usage.syncedRepos}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  / 2
+                </span>
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Sparkles className="size-3.5 text-amber-500" />
+                Reviews (30 days)
+              </div>
+              <p className="mt-2 text-2xl font-semibold tabular-nums">
+                {usage.monthlyReviewsUsed}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  / {usage.monthlyReviewLimit}
+                </span>
+              </p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    usage.monthlyReviewsUsed >= usage.monthlyReviewLimit
+                      ? "bg-amber-500"
+                      : "bg-gradient-to-r from-primary to-brand-gold"
+                  )}
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round(
+                        (usage.monthlyReviewsUsed / usage.monthlyReviewLimit) *
+                          100
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                Rolling 30-day window
               </p>
             </div>
 

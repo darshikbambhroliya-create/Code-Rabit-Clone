@@ -14,6 +14,7 @@ import {
 } from "../ai/postPrComment";
 import { getUserByInstallationId } from "../github/action/installation";
 import { recordActivity } from "../history/server/log";
+import { checkMonthlyReviewQuota } from "../repo-sync/server/quota";
 import { buildRepoNamespace } from "../repo-sync/server/RepoSyncFunction";
 import { searchRepoContextByFile } from "./vector";
 
@@ -119,6 +120,41 @@ export const ReviewPrRequest = inngest.createFunction(
     const ownerUserId = await step.run("get-owner-user", async () => {
       return getUserByInstallationId(PullRequest.installationId);
     });
+
+    const monthlyQuota = await step.run(
+      "check-monthly-review-quota",
+      async () => {
+        return checkMonthlyReviewQuota(PullRequest.installationId);
+      }
+    );
+
+    if (!monthlyQuota.allowed) {
+      await step.run("mark-skipped-monthly-limit", async () => {
+        await prisma.pull_request.update({
+          where: { id: PullRequestId },
+          data: {
+            Status: "failed",
+            reviewComment: monthlyQuota.reason,
+          },
+        });
+        await recordActivity({
+          userId: ownerUserId,
+          installationId: PullRequest.installationId,
+          category: "pr",
+          action: "skipped",
+          status: "warning",
+          target: `${PullRequest.repoFullName}#${PullRequest.prNumber}`,
+          summary: monthlyQuota.reason,
+        });
+      });
+
+      return {
+        PullRequestId,
+        status: "skipped",
+        reason: "monthly_limit_reached",
+      };
+    }
+
     const placeholderCommentId = await step.run(
       "post-review-placeholder",
       async () => {
