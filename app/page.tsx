@@ -95,7 +95,7 @@ export default function HomePage() {
           <Link href="/" className="flex items-center gap-2.5">
             <div className="overflow-hidden rounded-md border border-border bg-card shadow-xs">
               <Image
-                src="/logo.png"
+                src="/mergestamp-logo.png"
                 alt="MergeStamp"
                 width={28}
                 height={28}
@@ -580,7 +580,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
             <Image
-              src="/logo.png"
+              src="/mergestamp-logo.png"
               alt="MergeStamp"
               width={22}
               height={22}

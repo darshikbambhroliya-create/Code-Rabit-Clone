@@ -72,7 +72,7 @@ export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
         <Link href="/dashboard" className="group flex items-center gap-3">
           <div className="overflow-hidden rounded-lg border border-border/60 bg-background shadow-xs transition-transform group-hover:scale-105">
             <Image
-              src="/logo.png"
+              src="/mergestamp-logo.png"
               alt="MergeStamp"
               width={32}
               height={32}
