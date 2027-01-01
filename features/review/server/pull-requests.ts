@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { getGithubApp } from "@/features/github/utils/github-app";
 import { prisma } from "@/utils/db";
 
@@ -21,86 +22,95 @@ export type PullRequestHistoryItem = {
   mergedAt: string | null;
 };
 
-const MAX_GITHUB_LOOKUPS = 30;
-const GITHUB_LOOKUP_TIMEOUT_MS = 8000;
+const MAX_GITHUB_LOOKUPS = 15;
+const GITHUB_LOOKUP_TIMEOUT_MS = 6000;
 
-async function fetchGithubPrStates(
-  installationId: number,
-  rows: Array<{ id: string; repoFullName: string; prNumber: number }>
-) {
-  const result = new Map<
-    string,
-    {
-      prState: PullRequestState;
-      mergedByLogin: string | null;
-      mergedAt: string | null;
-    }
-  >();
+type LivePrState = {
+  prState: PullRequestState;
+  mergedByLogin: string | null;
+  mergedAt: string | null;
+};
 
-  if (rows.length === 0) {
-    return result;
-  }
-
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-
   try {
-    const fetchAll = (async () => {
-      const app = getGithubApp();
-      const octokit = await app.getInstallationOctokit(installationId);
-
-      const targets = rows.slice(0, MAX_GITHUB_LOOKUPS);
-
-      return Promise.allSettled(
-        targets.map(async (row) => {
-          const [owner, repo] = row.repoFullName.split("/");
-          if (!owner || !repo) {
-            return null;
-          }
-
-          const { data } = await octokit.request(
-            "GET /repos/{owner}/{repo}/pulls/{pull_number}",
-            { owner, repo, pull_number: row.prNumber }
-          );
-
-          const prState: PullRequestState = data.merged
-            ? "merged"
-            : data.state === "closed"
-              ? "closed"
-              : "open";
-
-          return {
-            id: row.id,
-            prState,
-            mergedByLogin: data.merged_by?.login ?? null,
-            mergedAt: data.merged_at ?? null,
-          };
-        })
-      );
-    })();
-
-    const settled = await Promise.race([
-      fetchAll,
+    return await Promise.race([
+      promise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error("GitHub PR status lookup timed out")),
-          GITHUB_LOOKUP_TIMEOUT_MS
+          ms
         );
       }),
     ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchGithubPrStates(
+  installationId: number,
+  targets: Array<{ id: string; repoFullName: string; prNumber: number }>
+): Promise<Record<string, LivePrState>> {
+  "use cache";
+  cacheLife("minutes");
+
+  const result: Record<string, LivePrState> = {};
+
+  if (targets.length === 0) {
+    return result;
+  }
+
+  try {
+    const app = getGithubApp();
+    const octokit = await withTimeout(
+      app.getInstallationOctokit(installationId),
+      GITHUB_LOOKUP_TIMEOUT_MS
+    );
+
+    const settled = await Promise.allSettled(
+      targets.slice(0, MAX_GITHUB_LOOKUPS).map(async (row) => {
+        const [owner, repo] = row.repoFullName.split("/");
+        if (!owner || !repo) {
+          return null;
+        }
+
+        const { data } = await withTimeout(
+          octokit.request("GET /repos/{owner}/{repo}/pulls/{pull_number}", {
+            owner,
+            repo,
+            pull_number: row.prNumber,
+          }),
+          GITHUB_LOOKUP_TIMEOUT_MS
+        );
+
+        const prState: PullRequestState = data.merged
+          ? "merged"
+          : data.state === "closed"
+            ? "closed"
+            : "open";
+
+        return {
+          id: row.id,
+          prState,
+          mergedByLogin: data.merged_by?.login ?? null,
+          mergedAt: data.merged_at ?? null,
+        };
+      })
+    );
 
     for (const item of settled) {
       if (item.status === "fulfilled" && item.value) {
-        result.set(item.value.id, {
+        result[item.value.id] = {
           prState: item.value.prState,
           mergedByLogin: item.value.mergedByLogin,
           mergedAt: item.value.mergedAt,
-        });
+        };
       }
     }
   } catch (error) {
-    console.error("Failed to fetch live GitHub PR merge statuses:", error);
-  } finally {
-    if (timer) clearTimeout(timer);
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn("Could not fetch live GitHub PR statuses:", message);
   }
 
   return result;
@@ -127,10 +137,15 @@ export async function getPullRequestHistory(
     orderBy: { updatedAt: "desc" },
   });
 
-  const liveStates = await fetchGithubPrStates(installationId, rows);
+  const targets = rows.slice(0, MAX_GITHUB_LOOKUPS).map((row) => ({
+    id: row.id,
+    repoFullName: row.repoFullName,
+    prNumber: row.prNumber,
+  }));
+  const liveStates = await fetchGithubPrStates(installationId, targets);
 
   return rows.map((row) => {
-    const live = liveStates.get(row.id);
+    const live = liveStates[row.id];
 
     return {
       id: row.id,

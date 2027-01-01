@@ -9,10 +9,10 @@ const globalForPrisma = globalThis as unknown as {
 function createPrismaClient() {
   const adapter = new PrismaPg({
     connectionString: env.DATABASE_URL,
-    // Keep pool tiny per serverless instance to prevent P2037 TooManyConnections on Vercel
-    max: 2,
-    idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 10_000,
+    // Keep pool modest per serverless instance (avoids P2037 and queued timeouts)
+    max: 5,
+    idleTimeoutMillis: 5_000,
+    connectionTimeoutMillis: 20_000,
   });
   return new PrismaClient({ adapter });
 }
